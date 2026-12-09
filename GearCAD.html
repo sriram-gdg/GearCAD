@@ -1,0 +1,2357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gear Engineering Lab — CAD, ISO 1328 & DXF Sheet Simulator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+  :root {
+    --bg-app: #0d131d;
+    --bg-panel: #151e2c;
+    --bg-sub: #1c2739;
+    --border: #2c3c54;
+    --text-main: #e8eef7;
+    --text-muted: #98abc4;
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.14);
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --crit: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg-app);
+    color: var(--text-main);
+    font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  header {
+    background: #111926;
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand small {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .brand h1 {
+    margin: 2px 0 0;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .seg-group {
+    display: inline-flex;
+    background: var(--bg-sub);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .seg-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    padding: 6px 11px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .seg-btn:hover { color: var(--text-main); }
+  .seg-btn.active {
+    background: var(--accent);
+    color: #08121e;
+  }
+  .seg-btn.term-active {
+    background: #34d399;
+    color: #061812;
+  }
+  select.ctrl-select {
+    background: var(--bg-sub);
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  main {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 18px 24px 40px;
+    display: grid;
+    grid-template-columns: 365px 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    gap: 8px;
+  }
+  .panel-header h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .input-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .field {
+    background: var(--bg-sub);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 9px;
+  }
+  .field.full { grid-column: span 2; }
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+    gap: 4px;
+  }
+  .field label .sym {
+    color: var(--accent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    font-size: 11.5px;
+  }
+  .field-input-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .field input[type="number"], .field select, .field input[type="text"] {
+    width: 100%;
+    background: #0f1622;
+    border: 1px solid #354763;
+    border-radius: 5px;
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 4px 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .field select, .field input[type="text"] {
+    font-family: inherit;
+    font-weight: 500;
+  }
+  .field input:focus, .field select:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .unit {
+    font-size: 11px;
+    color: var(--text-muted);
+    min-width: 22px;
+    text-align: right;
+  }
+  .toggle-row {
+    margin-top: 9px;
+    padding: 7px 10px;
+    background: var(--bg-sub);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+  }
+  .toggle-row input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+  }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  button.btn {
+    background: #223249;
+    color: var(--text-main);
+    border: 1px solid #3a5172;
+    border-radius: 7px;
+    padding: 7px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  button.btn:hover { background: #2d4260; }
+  button.btn.primary {
+    background: var(--accent);
+    color: #071320;
+    border-color: var(--accent);
+  }
+  button.btn.primary:hover { filter: brightness(1.08); }
+  button.btn.success {
+    background: #10b981;
+    color: #041f15;
+    border-color: #10b981;
+  }
+  button.btn.success:hover { filter: brightness(1.08); }
+  button.btn.sm { padding: 5px 8px; font-size: 11.5px; }
+  button.btn.active-opt {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .kpi-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .kpi-card .k-label {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  .kpi-card .k-val {
+    font-size: 20px;
+    font-weight: 700;
+    margin-top: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .kpi-card .k-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  .viewport-box {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    position: relative;
+  }
+  #svgViewport {
+    width: 100%;
+    height: 380px;
+    display: block;
+  }
+  #threeViewport {
+    width: 100%;
+    height: 380px;
+    display: none;
+  }
+  #dxfPreviewViewport {
+    width: 100%;
+    height: 520px;
+    display: none;
+    background: #0b111a;
+  }
+  .view-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .ctrl-cluster {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .warn-banner {
+    padding: 11px 14px;
+    border-radius: 9px;
+    font-size: 13px;
+    margin-bottom: 16px;
+    border: 1px solid;
+  }
+  .warn-ok { background: rgba(52, 211, 153, 0.1); border-color: rgba(52, 211, 153, 0.4); color: #a7f3d0; }
+  .warn-caution { background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
+  .warn-crit { background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.5); color: #fecaca; }
+  table.spec-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.8px;
+  }
+  table.spec-table th {
+    text-align: right;
+    padding: 8px 10px;
+    background: #101824;
+    color: var(--text-muted);
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+    font-size: 11.8px;
+  }
+  table.spec-table th:first-child,
+  table.spec-table td:first-child { text-align: left; }
+  table.spec-table th:nth-child(2),
+  table.spec-table td:nth-child(2) {
+    text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  table.spec-table th:nth-child(3),
+  table.spec-table td:nth-child(3) {
+    text-align: left;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+  table.spec-table td {
+    text-align: right;
+    padding: 6.5px 10px;
+    border-bottom: 1px solid #223044;
+  }
+  table.spec-table tr.cat-row td {
+    text-align: left;
+    background: #192436;
+    color: #cbd5e1;
+    font-weight: 700;
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 6px 10px;
+  }
+  .pos { color: var(--ok); }
+  .neg { color: var(--warn); }
+  .neu { color: var(--text-muted); }
+  .tol-tag {
+    color: #93c5fd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    margin-left: 4px;
+  }
+  .notes-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .note-card {
+    background: var(--bg-sub);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+  }
+  .note-card strong {
+    display: block;
+    color: var(--accent);
+    margin-bottom: 3px;
+    font-size: 12px;
+  }
+  .force-item { margin-bottom: 11px; }
+  .force-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    margin-bottom: 4px;
+  }
+  .force-track {
+    height: 10px;
+    background: #0f1622;
+    border-radius: 5px;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid #26354b;
+  }
+  .force-bar {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 4px;
+    transition: width 0.2s;
+  }
+  .base-tick {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #fbbf24;
+  }
+  details {
+    border-bottom: 1px solid var(--border);
+    padding: 9px 0;
+  }
+  details summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--text-main);
+  }
+  details p {
+    margin: 6px 0 2px;
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  @media print {
+    header, aside, .view-controls, #warningBanner, #quizPanel { display: none !important; }
+    main { display: block; padding: 0; }
+    .panel { border: 1px solid #999; background: #fff; color: #000; }
+    table.spec-table th, table.spec-table td { color: #000; border-color: #ccc; }
+  }
+  @media (max-width: 980px) {
+    main { grid-template-columns: 1fr; }
+    .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    .notes-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <small>PROJECT YANTRAI / CAD, ISO 1328 & DXF SHEET SIMULATOR</small>
+    <h1>Gear Engineering Simulator</h1>
+  </div>
+
+  <div class="toolbar">
+    <!-- Mode Switcher -->
+    <div class="seg-group" title="Switch between 2-gear mesh and standalone single gear">
+      <button class="seg-btn active" id="modePairBtn" onclick="setMode('pair')">Gear Pair</button>
+      <button class="seg-btn" id="modeSingleBtn" onclick="setMode('single')">Single Gear</button>
+    </div>
+
+    <!-- Terminology Switcher -->
+    <div class="seg-group" title="Toggle between Standard Spur Textbook Table names and ISO 21771 Helical terminology">
+      <button class="seg-btn term-active" id="termStdBtn" onclick="setTerm('standard')">Standard Spur Table</button>
+      <button class="seg-btn" id="termIsoBtn" onclick="setTerm('iso')">ISO Helical</button>
+    </div>
+
+    <!-- 2D / 3D / ISO A2 CAD Sheet Switcher -->
+    <div class="seg-group" title="Switch between 2D Blueprint, 3D WebGL CAD, and ISO A2 CAD Sheet Preview">
+      <button class="seg-btn active" id="view2dBtn" onclick="setView('2d')">2D Blueprint</button>
+      <button class="seg-btn" id="view3dBtn" onclick="setView('3d')">3D WebGL CAD</button>
+      <button class="seg-btn" id="viewSheetBtn" onclick="setView('sheet')">ISO A2 CAD Sheet</button>
+    </div>
+
+    <!-- Gear Solid NX Color Selector -->
+    <select class="ctrl-select" id="gearColorSelect" onchange="updateColors()" title="Solid CAD Gear Colors (NX Matte)">
+      <option value="orange_green">NX Solid: Orange & Green</option>
+      <option value="yellow_green">NX Solid: Yellow & Green</option>
+      <option value="yellow_orange">NX Solid: Yellow & Orange</option>
+      <option value="green_only">NX Solid: Green</option>
+      <option value="orange_only">NX Solid: Orange</option>
+      <option value="yellow_only">NX Solid: Yellow</option>
+    </select>
+
+    <!-- Plain Background Color Selector -->
+    <select class="ctrl-select" id="bgColorSelect" onchange="updateColors()" title="Plain Viewport Background Color">
+      <option value="#273142">Plain CAD Gray</option>
+      <option value="#f1f5f9">Plain Clean White</option>
+      <option value="#0f172a">Plain Dark Charcoal</option>
+      <option value="#162234">Plain NX Navy</option>
+    </select>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT SIDEBAR: DIRECT NUMERIC INPUTS + METALLURGY & QUALITY GRADE -->
+  <aside>
+    <div class="panel">
+      <div class="panel-header">
+        <h2>1. Geometry & Load Inputs</h2>
+        <span class="badge" id="termBadge">Standard Spur Table</span>
+      </div>
+      <div class="input-grid" id="inputsGrid"></div>
+      <div id="extraToggles"></div>
+      <div class="btn-row">
+        <button class="btn primary" onclick="saveBaseline()">Save Baseline</button>
+        <button class="btn" onclick="resetAll()">Reset All</button>
+      </div>
+      <div id="statusMsg" style="font-size:11.5px;color:var(--ok);margin-top:6px;" role="status"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2>2. ISO 1328 Grade & Metallurgy</h2>
+        <span class="badge">Drawing Block</span>
+      </div>
+      <div class="input-grid">
+        <div class="field">
+          <label for="inp_isoGrade"><span>ISO 1328-1 Grade</span><span class="sym">Q</span></label>
+          <div class="field-input-row">
+            <select id="inp_isoGrade" onchange="state.isoGrade=+this.value; renderAll()">
+              <option value="4">Grade 4 (Ultra Precision)</option>
+              <option value="5">Grade 5 (Precision Ground)</option>
+              <option value="6" selected>Grade 6 (Standard Ground)</option>
+              <option value="7">Grade 7 (Hobbed / Shaved)</option>
+              <option value="8">Grade 8 (Commercial Cut)</option>
+              <option value="9">Grade 9 (Industrial)</option>
+              <option value="10">Grade 10 (Coarse)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="inp_jnMin"><span>Backlash Min / Max</span><span class="sym">jₙ</span></label>
+          <div class="field-input-row">
+            <input type="number" id="inp_jnMin" step="0.01" value="0.080" oninput="onInputChange('jnMin', this.value)">
+            <input type="number" id="inp_jnMax" step="0.01" value="0.140" oninput="onInputChange('jnMax', this.value)">
+          </div>
+        </div>
+        <div class="field full">
+          <label for="inp_material"><span>Material & Heat Treatment</span><span class="sym">DIN/ISO</span></label>
+          <div class="field-input-row">
+            <select id="inp_material" onchange="applyMaterialPreset(this.value)">
+              <option value="20MnCr5" selected>20MnCr5 (EN 1.7147 / AISI 5120) — Carburized 58–62 HRC</option>
+              <option value="16MnCr5">16MnCr5 (EN 1.7131 / AISI 5115) — Carburized 58–62 HRC</option>
+              <option value="42CrMo4">42CrMo4 (EN 1.7225 / AISI 4140) — Induction Hardened 52–56 HRC</option>
+              <option value="EN24">34CrNiMo6 / EN24 (AISI 4340) — Nitrided 60–65 HRC</option>
+              <option value="C45">C45 (EN 1.0503 / AISI 1045) — Normalized / Induction 48–52 HRC</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="inp_finish"><span>Tooth Finishing</span><span class="sym">Rₐ</span></label>
+          <div class="field-input-row">
+            <select id="inp_finish" onchange="state.finish=this.value; renderAll()">
+              <option value="Profile / Form Ground" selected>Profile / Form Ground (≤ 0.8 μm)</option>
+              <option value="Generating Ground">Generating Ground (≤ 0.8 μm)</option>
+              <option value="Shaved / Honed">Shaved / Honed (≤ 1.6 μm)</option>
+              <option value="Precision Hobbed">Precision Hobbed (≤ 3.2 μm)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="inp_ndt"><span>NDT Inspection</span><span class="sym">ISO 14104</span></label>
+          <div class="field-input-row">
+            <select id="inp_ndt" onchange="state.ndt=this.value; renderAll()">
+              <option value="100% MPI & Nital Etch (ISO 14104)" selected>100% MPI & Nital Etch</option>
+              <option value="100% MPI Only">100% MPI Only</option>
+              <option value="Visual & Dimensional">Visual & Dimensional</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2>3. Reference Presets</h2>
+      </div>
+      <div class="btn-row" style="margin-top:0;">
+        <button class="btn sm primary" onclick="applyPreset('iso53_ref')">ISO 53 Ref (m=2, z=24)</button>
+        <button class="btn sm" onclick="applyPreset('spur')">Default Spur (m=3)</button>
+        <button class="btn sm" onclick="applyPreset('helix')">High Helix (30°)</button>
+        <button class="btn sm" onclick="applyPreset('shift')">Shifted Pinion</button>
+        <button class="btn sm" onclick="applyPreset('m20')">Heavy-Duty M20</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2>4. Nominal Gear Forces</h2>
+      </div>
+      <div id="forcesBox"></div>
+    </div>
+  </aside>
+
+  <!-- RIGHT MAIN CONTENT -->
+  <section>
+    <!-- KPI SUMMARY STRIP -->
+    <div class="kpi-strip" id="kpiStrip"></div>
+
+    <!-- VISUALIZER PANEL (2D SVG + 3D THREE.JS + ISO A2 CAD SHEET PREVIEW) -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2 id="vizTitle">Gear Pair Geometry & Involute Mesh</h2>
+        <span class="badge" id="vizSubBadge">2D Blueprint</span>
+      </div>
+
+      <div class="viewport-box" id="viewportContainer" style="background:#273142;">
+        <svg id="svgViewport" viewBox="0 0 760 380" role="img" aria-label="Gear Geometry Diagram"></svg>
+        <div id="threeViewport"></div>
+        <svg id="dxfPreviewViewport" viewBox="0 0 594 420" role="img" aria-label="ISO A2 CAD Drawing Sheet Preview"></svg>
+      </div>
+
+      <div class="view-controls">
+        <div class="ctrl-cluster" id="animControls">
+          <button class="btn sm primary" id="playBtn" onclick="togglePlay()">Pause</button>
+          <button class="btn sm" onclick="setSpeed(0.25)" id="spd025">0.25×</button>
+          <button class="btn sm active-opt" onclick="setSpeed(1)" id="spd1">1×</button>
+          <button class="btn sm" onclick="setSpeed(2)" id="spd2">2×</button>
+        </div>
+
+        <div class="ctrl-cluster" id="overlay2dControls">
+          <button class="btn sm active-opt" id="ovPitch" onclick="toggleOverlay('pitch')">Pitch (d)</button>
+          <button class="btn sm active-opt" id="ovBase" onclick="toggleOverlay('base')">Base (d_b)</button>
+          <button class="btn sm active-opt" id="ovLoa" onclick="toggleOverlay('loa')">Line of Action</button>
+        </div>
+
+        <div class="ctrl-cluster" id="controls3d" style="display:none;">
+          <button class="btn sm" onclick="resetCamera3D()">Reset Cam</button>
+          <button class="btn sm" id="wire3dBtn" onclick="toggle3DOption('wireframe')">Wireframe</button>
+          <button class="btn sm active-opt" id="pitch3dBtn" onclick="toggle3DOption('pitchCyl')">Pitch Cylinders</button>
+          <button class="btn sm active-opt" id="shaft3dBtn" onclick="toggle3DOption('shafts')">Shafts / Bore</button>
+          <button class="btn sm primary" onclick="exportSTL()">Export STL</button>
+        </div>
+
+        <div class="ctrl-cluster" id="controlsSheet">
+          <button class="btn sm success" onclick="exportDXF()" title="Download ISO A2 (594x420 mm) CAD DXF Drawing with 5-Category Block & Schematic">Export DXF (ISO A2)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ENGINEERING DIAGNOSTICS & WARNINGS -->
+    <div id="warningBanner" class="warn-banner warn-ok"></div>
+
+    <!-- COMPLETE 5-CATEGORY GEAR DATA & MANUFACTURING SPECIFICATIONS BLOCK -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2>Gear Data & Manufacturing Specifications Block</h2>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <span class="badge" id="tableBadge">ISO 53 / ISO 1328-1 Grade 6</span>
+          <button class="btn sm success" onclick="exportDXF()">Export DXF (ISO A2)</button>
+          <button class="btn sm" onclick="exportSpecCSV()">Export CSV</button>
+          <button class="btn sm primary" onclick="window.print()">Print Sheet</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th>Parameter</th>
+              <th>Symbol</th>
+              <th>Standard / Formula</th>
+              <th>Value / Specification (with Tolerances)</th>
+              <th>Baseline</th>
+              <th>Change</th>
+            </tr>
+          </thead>
+          <tbody id="specTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- STANDARD MANUFACTURING & DRAWING NOTES -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2>Standard Manufacturing & Drawing Notes</h2>
+        <span class="badge">ISO 1101 / ASME Y14.5</span>
+      </div>
+      <div class="notes-grid" id="drawingNotesGrid"></div>
+    </div>
+
+    <!-- FORMULA REFERENCE -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2>Formula Reference & Standards</h2>
+      </div>
+      <div id="formulaBox"></div>
+    </div>
+
+    <!-- INTERACTIVE KNOWLEDGE CHECK -->
+    <div class="panel" id="quizPanel">
+      <div class="panel-header">
+        <h2>Engineering Knowledge Check</h2>
+        <span class="badge" id="quizScoreBadge">Score: 0 / 4</span>
+      </div>
+      <div id="quizBox"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ============================================================================
+// STATE, MATERIALS & TERMINOLOGY DICTIONARIES
+// ============================================================================
+const DEFAULTS = {
+  m: 2.0,
+  z1: 24,
+  z2: 48,
+  alpha: 20,
+  beta: 0,
+  b: 20,
+  x1: 0,
+  x2: 0,
+  T: 100,
+  rpm: 1500,
+  dp: 3.50,
+  autoPin: false,
+  tipShorten: true,
+  isoGrade: 6,
+  jnMin: 0.080,
+  jnMax: 0.140,
+  material: '20MnCr5',
+  finish: 'Profile / Form Ground',
+  ndt: '100% MPI & Nital Etch (ISO 14104)'
+};
+
+const MATERIALS = {
+  '20MnCr5': {
+    spec: '20MnCr5 (EN 1.7147 / AISI 5120)',
+    ht: 'Carburize, quench & temper',
+    surfHrc: '58 – 62 HRC',
+    coreHrc: '30 – 38 HRC',
+    chd: '0.35 – 0.55 mm (at 550 HV1)'
+  },
+  '16MnCr5': {
+    spec: '16MnCr5 (EN 1.7131 / AISI 5115)',
+    ht: 'Carburize, quench & temper',
+    surfHrc: '58 – 62 HRC',
+    coreHrc: '28 – 35 HRC',
+    chd: '0.30 – 0.50 mm (at 550 HV1)'
+  },
+  '42CrMo4': {
+    spec: '42CrMo4 (EN 1.7225 / AISI 4140)',
+    ht: 'Quench, temper & induction harden flanks',
+    surfHrc: '52 – 56 HRC',
+    coreHrc: '28 – 34 HRC',
+    chd: '0.80 – 1.50 mm (induction)'
+  },
+  'EN24': {
+    spec: '34CrNiMo6 / EN24 (AISI 4340)',
+    ht: 'Through-harden & gas nitride',
+    surfHrc: '60 – 65 HRC (equiv.)',
+    coreHrc: '32 – 38 HRC',
+    chd: '0.25 – 0.45 mm (Nitrided)'
+  },
+  'C45': {
+    spec: 'C45 (EN 1.0503 / AISI 1045)',
+    ht: 'Normalized & flame/induction hardened',
+    surfHrc: '48 – 52 HRC',
+    coreHrc: '18 – 24 HRC',
+    chd: '1.00 – 2.00 mm'
+  }
+};
+
+let state = { ...DEFAULTS };
+let baseline = { ...DEFAULTS };
+let appMode = 'pair';       // 'pair' | 'single'
+let termMode = 'standard';  // 'standard' | 'iso'
+let viewMode = '2d';        // '2d' | '3d' | 'sheet'
+
+let animPlaying = true;
+let animSpeed = 1;
+let animAngle = 0;
+
+let overlays2D = { pitch: true, base: true, loa: true };
+let opts3D = { wireframe: false, pitchCyl: true, shafts: true };
+
+const COLOR_SCHEMES = {
+  orange_green:  { g1: '#f97316', g2: '#22c55e', stroke1: '#9a3412', stroke2: '#15803d' },
+  yellow_green:  { g1: '#eab308', g2: '#22c55e', stroke1: '#854d0e', stroke2: '#15803d' },
+  yellow_orange: { g1: '#eab308', g2: '#f97316', stroke1: '#854d0e', stroke2: '#9a3412' },
+  green_only:    { g1: '#22c55e', g2: '#16a34a', stroke1: '#14532d', stroke2: '#14532d' },
+  orange_only:   { g1: '#f97316', g2: '#ea580c', stroke1: '#7c2d12', stroke2: '#7c2d12' },
+  yellow_only:   { g1: '#eab308', g2: '#ca8a04', stroke1: '#713f12', stroke2: '#713f12' }
+};
+
+const INPUT_DEFS = [
+  { key: 'm',     stdName: 'Module',              stdSym: 'm',  isoName: 'Normal module',         isoSym: 'mₙ', step: 0.25, unit: 'mm', pairOnly: false },
+  { key: 'z1',    stdName: 'Number of teeth (1)', stdSym: 'z₁', isoName: 'Pinion teeth',          isoSym: 'z₁', step: 1,    unit: '',   pairOnly: false, singleStdName: 'Number of teeth', singleStdSym: 'z', singleIsoName: 'Number of teeth', singleIsoSym: 'z' },
+  { key: 'z2',    stdName: 'Mating gear teeth',   stdSym: 'z₂', isoName: 'Gear teeth',            isoSym: 'z₂', step: 1,    unit: '',   pairOnly: false },
+  { key: 'alpha', stdName: 'Pressure angle',      stdSym: 'α',  isoName: 'Normal pressure angle', isoSym: 'αₙ', step: 0.5,  unit: '°',  pairOnly: false },
+  { key: 'beta',  stdName: 'Helix angle',         stdSym: 'β',  isoName: 'Helix angle',           isoSym: 'β',  step: 1,    unit: '°',  pairOnly: false },
+  { key: 'b',     stdName: 'Face width',          stdSym: 'b',  isoName: 'Face width',            isoSym: 'b',  step: 1,    unit: 'mm', pairOnly: false },
+  { key: 'x1',    stdName: 'Profile shift (1)',   stdSym: 'x₁', isoName: 'Pinion profile shift',  isoSym: 'x₁', step: 0.05, unit: '',   pairOnly: false, singleStdName: 'Profile shift', singleStdSym: 'x', singleIsoName: 'Profile shift', singleIsoSym: 'x' },
+  { key: 'x2',    stdName: 'Profile shift (2)',   stdSym: 'x₂', isoName: 'Gear profile shift',    isoSym: 'x₂', step: 0.05, unit: '',   pairOnly: true },
+  { key: 'T',     stdName: 'Input torque',        stdSym: 'T',  isoName: 'Input torque',          isoSym: 'T₁', step: 10,   unit: 'Nm', pairOnly: false },
+  { key: 'rpm',   stdName: 'Input speed',         stdSym: 'n',  isoName: 'Input speed',           isoSym: 'n₁', step: 50,   unit: 'rpm',pairOnly: false }
+];
+
+// ============================================================================
+// GEAR ENGINEERING MATH ENGINE (ISO 21771, ISO 53, ISO 1328-1 / DIN 3962)
+// ============================================================================
+const RAD = Math.PI / 180;
+const inv = a => Math.tan(a) - a;
+
+function solveInv(target) {
+  if (!Number.isFinite(target) || target < 0) return NaN;
+  let lo = 0, hi = 1.55;
+  for (let i = 0; i < 65; i++) {
+    const mid = 0.5 * (lo + hi);
+    if (inv(mid) < target) lo = mid;
+    else hi = mid;
+  }
+  return 0.5 * (lo + hi);
+}
+
+function computeISO1328(m, d, b, grade) {
+  const stepFactor = Math.pow(Math.SQRT2, grade - 6);
+  const fpt = +(0.0065 * ((0.3 * m + 0.03 * Math.sqrt(d) + 0.4) / (0.3 * 2 + 0.03 * Math.sqrt(48) + 0.4)) * stepFactor).toFixed(4);
+  const Fp  = +(0.0220 * ((0.3 * m + 0.12 * Math.sqrt(d) + 0.6) / (0.3 * 2 + 0.12 * Math.sqrt(48) + 0.6)) * stepFactor).toFixed(3);
+  const Fa  = +(0.0090 * ((0.35 * m + 0.04 * Math.sqrt(d) + 0.5) / (0.35 * 2 + 0.04 * Math.sqrt(48) + 0.5)) * stepFactor).toFixed(3);
+  const Fb  = +(0.0110 * ((0.08 * Math.sqrt(b) + 0.02 * Math.sqrt(d) + 0.4) / (0.08 * Math.sqrt(20) + 0.02 * Math.sqrt(48) + 0.4)) * stepFactor).toFixed(3);
+  const Fr  = +(0.0180 * ((0.25 * m + 0.10 * Math.sqrt(d) + 0.5) / (0.25 * 2 + 0.10 * Math.sqrt(48) + 0.5)) * stepFactor).toFixed(3);
+  return { fpt, Fp, Fa, Fb, Fr };
+}
+
+function computeGear(s) {
+  const m = Math.max(0.05, Number(s.m) || 2);
+  const z1 = Math.max(4, Math.round(Number(s.z1) || 24));
+  const z2 = Math.max(4, Math.round(Number(s.z2) || 48));
+  const alpha = Math.min(40, Math.max(5, Number(s.alpha) || 20));
+  const beta = Math.min(50, Math.max(0, Number(s.beta) || 0));
+  const b = Math.max(0.5, Number(s.b) || 20);
+  const x1 = Number(s.x1) || 0;
+  const x2 = Number(s.x2) || 0;
+  const T = Math.max(0, Number(s.T) || 100);
+  const rpm = Math.max(0, Number(s.rpm) || 1500);
+  const grade = Number(s.isoGrade) || 6;
+
+  const A = alpha * RAD;
+  const B = beta * RAD;
+  const cosB = Math.cos(B);
+  const tanB = Math.tan(B);
+
+  const mt = m / cosB;
+  const at = Math.atan(Math.tan(A) / cosB);
+  const cosAt = Math.cos(at);
+
+  const d1 = mt * z1;
+  const d2 = mt * z2;
+  const db1 = d1 * cosAt;
+  const db2 = d2 * cosAt;
+  const a0 = 0.5 * (d1 + d2);
+
+  const invAw = inv(at) + (2 * (x1 + x2) * Math.tan(A)) / (z1 + z2);
+  const awRad = solveInv(invAw);
+  const aw = Number.isFinite(awRad) ? a0 * cosAt / Math.cos(awRad) : NaN;
+  const dw1 = Number.isFinite(aw) ? d1 * (aw / a0) : d1;
+  const dw2 = Number.isFinite(aw) ? d2 * (aw / a0) : d2;
+
+  let k = 0;
+  if (appMode === 'pair' && s.tipShorten && Number.isFinite(aw)) {
+    const y = (aw - a0) / m;
+    k = y - (x1 + x2);
+    if (k > 0) k = 0;
+  }
+
+  const ha1 = m * (1 + x1 + k);
+  const ha2 = m * (1 + x2 + k);
+  const hf1 = m * (1.25 - x1);
+  const hf2 = m * (1.25 - x2);
+  const h1 = ha1 + hf1;
+  const h2 = ha2 + hf2;
+
+  const da1 = d1 + 2 * ha1;
+  const da2 = d2 + 2 * ha2;
+  const df1 = d1 - 2 * hf1;
+  const df2 = d2 - 2 * hf2;
+
+  const pt = Math.PI * mt;
+  const pb = pt * cosAt;
+
+  const s1 = mt * (Math.PI / 2 + 2 * x1 * Math.tan(A));
+  const s2 = mt * (Math.PI / 2 + 2 * x2 * Math.tan(A));
+
+  function tipThick(d, db, da, st) {
+    if (da <= db) return NaN;
+    const aa = Math.acos(db / da);
+    return da * (st / d + inv(at) - inv(aa));
+  }
+  const sa1 = tipThick(d1, db1, da1, s1);
+  const sa2 = tipThick(d2, db2, da2, s2);
+
+  let ea = NaN;
+  if (Number.isFinite(aw) && da1 > db1 && da2 > db2) {
+    const g1 = Math.sqrt(Math.max(0, (da1 * da1 - db1 * db1) / 4));
+    const g2 = Math.sqrt(Math.max(0, (da2 * da2 - db2 * db2) / 4));
+    ea = (g1 + g2 - aw * Math.sin(awRad)) / pb;
+  }
+  const eb = (b * Math.sin(B)) / (Math.PI * m);
+  const et = Number.isFinite(ea) ? ea + eb : NaN;
+
+  const ratio = z2 / z1;
+  const rpm2 = rpm / ratio;
+  const T2 = T * ratio;
+  const v = (Math.PI * d1 * rpm) / 60000;
+  const powerKw = (T * rpm) / 9549.2966;
+
+  const dForce = (appMode === 'pair' && Number.isFinite(dw1)) ? dw1 : d1;
+  const aForce = (appMode === 'pair' && Number.isFinite(awRad)) ? awRad : at;
+  const ft = (2000 * T) / dForce;
+  const fr = ft * Math.tan(aForce);
+  const fa = ft * tanB;
+  const fres = Math.sqrt(ft * ft + fr * fr + fa * fa);
+  const loadPerWidth = ft / b;
+
+  const zv1 = z1 / Math.pow(cosB, 3);
+  const kSpan = Math.max(2, Math.round(z1 * (alpha / 180) + 0.5));
+  const wk = m * Math.cos(A) * (Math.PI * (kSpan - 0.5) + z1 * inv(A)) + 2 * x1 * m * Math.sin(A);
+  const betaB = Math.asin(Math.sin(B) * Math.cos(A));
+  const minWidthSpan = wk * Math.sin(betaB);
+
+  const dp = s.autoPin ? +(1.728 * m).toFixed(4) : Math.max(0.1, Number(s.dp) || 3.50);
+  const invAp = inv(at) + dp / (m * z1 * Math.cos(A)) - Math.PI / (2 * z1) + (2 * x1 * Math.tan(A)) / z1;
+  const apRad = solveInv(invAp);
+  let md = NaN;
+  if (Number.isFinite(apRad)) {
+    const dPinCenter = db1 / Math.cos(apRad);
+    md = (z1 % 2 === 0)
+      ? dPinCenter + dp
+      : dPinCenter * Math.cos(Math.PI / (2 * z1)) + dp;
+  }
+  const pz = beta > 0.01 ? (Math.PI * d1) / tanB : Infinity;
+
+  const iso1328 = computeISO1328(m, d1, b, grade);
+
+  const jnMin = Number(s.jnMin) || 0.080;
+  const jnMax = Number(s.jnMax) || 0.140;
+  const dsUpper = -(jnMin / (2 * Math.cos(A)));
+  const dsLower = -(jnMax / (2 * Math.cos(A)));
+  const wkUpper = dsUpper * Math.cos(A);
+  const wkLower = dsLower * Math.cos(A);
+  const mUpper = dsUpper / Math.sin(A);
+  const mLower = dsLower / Math.sin(A);
+  const daTolUpper = -0.025 * m;
+  const daTolLower = -0.060 * m;
+  const dfTolUpper = -0.075 * m;
+  const dfTolLower = -0.175 * m;
+  const bTol = +(0.05 + 0.0025 * b).toFixed(2);
+  const aTol = +(0.015 + 0.00014 * a0).toFixed(3);
+
+  const xMin1 = 1 - (zv1 * Math.pow(Math.sin(A), 2)) / 2;
+  const zv2 = z2 / Math.pow(cosB, 3);
+  const xMin2 = 1 - (zv2 * Math.pow(Math.sin(A), 2)) / 2;
+
+  return {
+    m, mt, z1, z2, alpha, at: at / RAD, awAng: awRad / RAD, beta, b, x1, x2,
+    d1, d2, dw1, dw2, da1, da2, df1, df2, db1, db2,
+    ha1, ha2, hf1, hf2, h1, h2,
+    pt, pb, pz,
+    s1, s2, sa1, sa2,
+    a0, aw,
+    ea, eb, et,
+    ratio, rpm, rpm2, T, T2, v, powerKw,
+    ft, fr, fa, fres, loadPerWidth,
+    kSpan, wk, minWidthSpan, dp, md,
+    xMin1, xMin2,
+    grade, iso1328,
+    jnMin, jnMax, wkUpper, wkLower, mUpper, mLower,
+    daTolUpper, daTolLower, dfTolUpper, dfTolLower, bTol, aTol,
+    material: s.material, finish: s.finish, ndt: s.ndt
+  };
+}
+
+// ============================================================================
+// STRUCTURED 5-CATEGORY SPECIFICATION ROWS (SHARED BY UI, CSV, SVG & DXF)
+// ============================================================================
+function buildSpecRows(c, b) {
+  const isStd = termMode === 'standard';
+  const mat = MATERIALS[c.material] || MATERIALS['20MnCr5'];
+  const fSigned = (n, d) => (n >= 0 ? '+' : '') + fmt(n, d);
+
+  return [
+    // Category 1: Basic Tooth Geometry
+    { cat: 'Basic Tooth Geometry', p: 'Tooth form / Profile', sym: '-', formula: 'Involute, full depth', valText: 'Standard Involute (ISO 53)', baseText: 'ISO 53', chg: '0' },
+    { cat: '', p: isStd ? 'Module' : 'Normal module', sym: isStd ? 'm' : 'mn', formula: 'Basic rack module', num: c.m, bNum: b.m, u: 'mm', d: 3, valText: `${fmt(c.m,3)} mm` },
+    { cat: '', p: 'Number of teeth', sym: appMode === 'pair' ? 'z1' : 'z', formula: 'Pinion / Gear teeth', num: c.z1, bNum: b.z1, u: '', d: 0, valText: `${c.z1}` },
+    { cat: '', p: isStd ? 'Pressure angle' : 'Normal pressure angle', sym: isStd ? 'alpha' : 'alpha_n', displaySym: isStd ? 'α' : 'αₙ', formula: 'Basic rack angle', num: c.alpha, bNum: b.alpha, u: 'deg', d: 2, valText: `${fmt(c.alpha,2)} deg` },
+    { cat: '', p: 'Helix angle & hand', sym: 'beta', displaySym: 'β', formula: '0 deg for spur', num: c.beta, bNum: b.beta, u: 'deg', d: 1, valText: `${fmt(c.beta,1)} deg (${c.beta === 0 ? 'Spur' : 'Helical'})` },
+    { cat: '', p: 'Profile shift coefficient', sym: appMode === 'pair' ? 'x1' : 'x', formula: 'Addendum modification', num: c.x1, bNum: b.x1, u: '', d: 3, valText: `${fmt(c.x1,3)}` },
+
+    // Category 2: Reference Diameters & Depths
+    { cat: 'Reference Diameters & Depths', p: isStd ? 'Pitch diameter' : 'Pitch (reference) diameter', sym: 'd', formula: 'm * z', num: c.d1, bNum: b.d1, u: 'mm', d: 3, valText: `${fmt(c.d1,3)} mm` },
+    { cat: '', p: 'Base circle diameter', sym: 'db', displaySym: 'd_b', formula: 'd * cos(alpha)', num: c.db1, bNum: b.db1, u: 'mm', d: 3, valText: `${fmt(c.db1,3)} mm` },
+    { cat: '', p: 'Tip (outside) diameter', sym: 'da', displaySym: 'dₐ', formula: 'd + 2m(1 + x)', num: c.da1, bNum: b.da1, u: 'mm', d: 3, tol: `(${fSigned(c.daTolUpper,3)} / ${fSigned(c.daTolLower,3)})`, valText: `${fmt(c.da1,3)} (${fSigned(c.daTolUpper,3)} / ${fSigned(c.daTolLower,3)}) mm` },
+    { cat: '', p: 'Root diameter', sym: 'df', displaySym: 'd_f', formula: 'd - 2m(1.25 - x)', num: c.df1, bNum: b.df1, u: 'mm', d: 3, tol: `(${fSigned(c.dfTolUpper,3)} / ${fSigned(c.dfTolLower,3)})`, valText: `${fmt(c.df1,3)} (${fSigned(c.dfTolUpper,3)} / ${fSigned(c.dfTolLower,3)}) mm` },
+    { cat: '', p: 'Addendum', sym: 'ha', displaySym: 'hₐ', formula: 'm(1 + x)', num: c.ha1, bNum: b.ha1, u: 'mm', d: 3, valText: `${fmt(c.ha1,3)} mm` },
+    { cat: '', p: 'Dedendum', sym: 'hf', displaySym: 'h_f', formula: 'm(1.25 - x)', num: c.hf1, bNum: b.hf1, u: 'mm', d: 3, valText: `${fmt(c.hf1,3)} mm` },
+    { cat: '', p: 'Whole depth', sym: 'h', formula: 'ha + hf', num: c.h1, bNum: b.h1, u: 'mm', d: 3, valText: `${fmt(c.h1,3)} mm` },
+    { cat: '', p: 'Circular pitch', sym: 'p', formula: 'pi * m', num: c.pt, bNum: b.pt, u: 'mm', d: 3, valText: `${fmt(c.pt,3)} mm` },
+    { cat: '', p: 'Face width', sym: 'b', formula: 'Blank dimension', num: c.b, bNum: b.b, u: 'mm', d: 2, tol: `(+- ${fmt(c.bTol,2)})`, valText: `${fmt(c.b,2)} (+- ${fmt(c.bTol,2)}) mm` },
+
+    // Category 3: Inspection & Tooth Thickness
+    { cat: 'Inspection & Tooth Thickness', p: 'Nominal circular tooth thickness', sym: 's', formula: 'pi * m / 2', num: c.s1, bNum: b.s1, u: 'mm', d: 3, valText: `${fmt(c.s1,3)} mm` },
+    { cat: '', p: `Span measurement (over k=${c.kSpan} teeth)`, sym: 'Wk', displaySym: 'W_k', formula: `k = ${c.kSpan} teeth`, num: c.wk, bNum: b.wk, u: 'mm', d: 3, tol: `(${fSigned(c.wkUpper,3)} / ${fSigned(c.wkLower,3)})`, valText: `${fmt(c.wk,3)} (${fSigned(c.wkUpper,3)} / ${fSigned(c.wkLower,3)}) mm` },
+    { cat: '', p: `Measurement over pins (Dp=${fmt(c.dp,2)} mm)`, sym: 'M', formula: c.z1 % 2 === 0 ? 'Even z formula' : 'Odd z formula', num: c.md, bNum: b.md, u: 'mm', d: 3, tol: `(${fSigned(c.mUpper,3)} / ${fSigned(c.mLower,3)})`, valText: `${fmt(c.md,3)} (${fSigned(c.mUpper,3)} / ${fSigned(c.mLower,3)}) mm` },
+    { cat: '', p: 'Gear accuracy / Quality grade', sym: 'Q', formula: 'ISO 1328-1 / DIN 3962', valText: `Grade ${c.grade}`, baseText: `Grade ${b.grade}`, chg: `${c.grade - b.grade}` },
+    { cat: '', p: 'Total profile deviation', sym: 'Fa', displaySym: 'F_α', formula: `ISO 1328-1 Grade ${c.grade}`, valText: `<= ${fmt(c.iso1328.Fa,3)} mm`, baseText: `<= ${fmt(b.iso1328.Fa,3)}`, chg: fmt(c.iso1328.Fa - b.iso1328.Fa, 3) },
+    { cat: '', p: 'Total helix deviation', sym: 'Fb', displaySym: 'F_β', formula: `ISO 1328-1 Grade ${c.grade}`, valText: `<= ${fmt(c.iso1328.Fb,3)} mm`, baseText: `<= ${fmt(b.iso1328.Fb,3)}`, chg: fmt(c.iso1328.Fb - b.iso1328.Fb, 3) },
+    { cat: '', p: 'Single pitch deviation', sym: 'fpt', displaySym: 'f_pt', formula: `ISO 1328-1 Grade ${c.grade}`, valText: `<= ${fmt(c.iso1328.fpt,4)} mm`, baseText: `<= ${fmt(b.iso1328.fpt,4)}`, chg: fmt(c.iso1328.fpt - b.iso1328.fpt, 4) },
+    { cat: '', p: 'Total cumulative pitch deviation', sym: 'Fp', displaySym: 'F_p', formula: `ISO 1328-1 Grade ${c.grade}`, valText: `<= ${fmt(c.iso1328.Fp,3)} mm`, baseText: `<= ${fmt(b.iso1328.Fp,3)}`, chg: fmt(c.iso1328.Fp - b.iso1328.Fp, 3) },
+    { cat: '', p: 'Radial runout (to Datum A)', sym: 'Fr', displaySym: 'F_r', formula: `ISO 1328-1 Grade ${c.grade}`, valText: `<= ${fmt(c.iso1328.Fr,3)} mm`, baseText: `<= ${fmt(b.iso1328.Fr,3)}`, chg: fmt(c.iso1328.Fr - b.iso1328.Fr, 3) },
+
+    // Category 4: Mating Gear & Assembly
+    { cat: 'Mating Gear & Assembly', p: 'Mating gear tooth count', sym: 'z2', displaySym: 'z₂', formula: 'Drawing ref.', num: c.z2, bNum: b.z2, u: '', d: 0, valText: `${c.z2}` },
+    { cat: '', p: 'Nominal center distance', sym: 'a', formula: 'm(z1 + z2)/2', num: c.a0, bNum: b.a0, u: 'mm', d: 3, tol: `(+- ${fmt(c.aTol,3)})`, valText: `${fmt(c.a0,3)} (+- ${fmt(c.aTol,3)}) mm` },
+    { cat: '', p: 'Normal operating backlash', sym: 'jn', displaySym: 'jₙ', formula: 'Assembly clearance', valText: `${fmt(c.jnMin,3)} - ${fmt(c.jnMax,3)} mm`, baseText: `${fmt(b.jnMin,3)}-${fmt(b.jnMax,3)}`, chg: '0' },
+
+    // Category 5: Metallurgy & Processing
+    { cat: 'Metallurgy & Processing', p: 'Material specification', sym: '-', formula: 'DIN / EN / AISI', valText: mat.spec, baseText: MATERIALS[b.material].spec.split(' ')[0], chg: '0' },
+    { cat: '', p: 'Heat treatment', sym: '-', formula: 'Case hardening', valText: mat.ht, baseText: '-', chg: '0' },
+    { cat: '', p: 'Surface hardness (flanks & root)', sym: '-', formula: 'Rockwell C', valText: mat.surfHrc, baseText: '-', chg: '0' },
+    { cat: '', p: 'Core hardness', sym: '-', formula: 'Rockwell C', valText: mat.coreHrc, baseText: '-', chg: '0' },
+    { cat: '', p: 'Effective case depth (550 HV1)', sym: 'CHD', formula: 'ISO 2639', valText: mat.chd, baseText: '-', chg: '0' },
+    { cat: '', p: 'Tooth finishing method', sym: '-', formula: 'Post-HT operation', valText: c.finish, baseText: '-', chg: '0' },
+    { cat: '', p: 'Tooth flank surface roughness', sym: 'Ra', displaySym: 'Rₐ', formula: 'ISO 4287', valText: c.finish.includes('Ground') ? '<= 0.8 um' : '<= 1.6 um', baseText: '-', chg: '0' },
+    { cat: '', p: 'Root fillet surface roughness', sym: 'Ra', displaySym: 'Rₐ', formula: 'ISO 4287', valText: '<= 1.6 um', baseText: '-', chg: '0' },
+    { cat: '', p: 'Non-destructive testing (NDT)', sym: '-', formula: 'Post-grinding', valText: c.ndt, baseText: '-', chg: '0' }
+  ];
+}
+
+function getDrawingNotes(c) {
+  const mat = MATERIALS[c.material] || MATERIALS['20MnCr5'];
+  return [
+    `1. Geometric Tolerancing: Per ISO 1101 / ASME Y14.5. All gear tooth tolerances referenced to Datum Axis A (finished bore/journal). ISO 1328-1 Grade ${c.grade}.`,
+    `2. Blank & Edge Break: Break all sharp edges ${(0.1 * c.m).toFixed(1)}-${(0.2 * c.m).toFixed(1)} mm x 45 deg. Tooth tip relief and root fillet per ISO 53 basic rack.`,
+    `3. Heat Treatment (${mat.spec.split(' ')[0]}): ${mat.ht} after rough hobbing. Effective case depth ${mat.chd}; surface hardness ${mat.surfHrc}; core hardness ${mat.coreHrc}.`,
+    `4. Finishing & NDT: Finish-grind bore, thrust faces, and involute flanks post-heat treatment (${c.finish}). Zero grinding burns or temper cracks permitted (${c.ndt}).`
+  ];
+}
+
+// ============================================================================
+// CLIENT-SIDE ISO A2 (594 x 420 mm) DXF R12 CAD SHEET GENERATOR
+// ============================================================================
+function generateDXFString(c, b) {
+  const rows = buildSpecRows(c, b);
+  const notes = getDrawingNotes(c);
+  const lines = [];
+
+  const push = (code, val) => { lines.push(String(code), String(val)); };
+
+  // HEADER (DXF R12 AC1009 — compatible with AutoCAD, LibreCAD, FreeCAD, ezdxf)
+  push(0, 'SECTION');
+  push(2, 'HEADER');
+  push(9, '$ACADVER'); push(1, 'AC1009');
+  push(9, '$INSUNITS'); push(70, 4); // 4 = Millimeters
+  push(9, '$EXTMIN'); push(10, 0.0); push(20, 0.0); push(30, 0.0);
+  push(9, '$EXTMAX'); push(10, 594.0); push(20, 420.0); push(30, 0.0);
+  push(0, 'ENDSEC');
+
+  // TABLES (Linetypes & ISO 128 Layers)
+  push(0, 'SECTION');
+  push(2, 'TABLES');
+
+  push(0, 'TABLE');
+  push(2, 'LTYPE');
+  push(70, 2);
+  push(0, 'LTYPE'); push(2, 'CONTINUOUS'); push(70, 0); push(3, 'Solid line'); push(72, 65); push(73, 0); push(40, 0.0);
+  push(0, 'LTYPE'); push(2, 'CENTER'); push(70, 0); push(3, 'Center ____ _ ____ _ ____'); push(72, 65); push(73, 4); push(40, 12.0); push(49, 7.5); push(49, -1.5); push(49, 1.5); push(49, -1.5);
+  push(0, 'ENDTAB');
+
+  const layerDefs = [
+    ['BORDER', 7, 'CONTINUOUS'],
+    ['VISIBLE', 7, 'CONTINUOUS'],
+    ['THIN', 8, 'CONTINUOUS'],
+    ['CENTERLINE', 1, 'CENTER'],
+    ['ANNOTATION', 3, 'CONTINUOUS'],
+    ['TEXT', 2, 'CONTINUOUS']
+  ];
+  push(0, 'TABLE');
+  push(2, 'LAYER');
+  push(70, layerDefs.length);
+  layerDefs.forEach(([lname, color, ltype]) => {
+    push(0, 'LAYER');
+    push(2, lname);
+    push(70, 0);
+    push(62, color);
+    push(6, ltype);
+  });
+  push(0, 'ENDTAB');
+  push(0, 'ENDSEC');
+
+  // ENTITIES SECTION
+  push(0, 'SECTION');
+  push(2, 'ENTITIES');
+
+  const addLine = (x1, y1, x2, y2, layer) => {
+    push(0, 'LINE'); push(8, layer);
+    push(10, x1.toFixed(3)); push(20, y1.toFixed(3)); push(30, '0.0');
+    push(11, x2.toFixed(3)); push(21, y2.toFixed(3)); push(31, '0.0');
+  };
+
+  const addRect = (x, y, w, h, layer) => {
+    addLine(x, y, x + w, y, layer);
+    addLine(x + w, y, x + w, y + h, layer);
+    addLine(x + w, y + h, x, y + h, layer);
+    addLine(x, y + h, x, y, layer);
+  };
+
+  const addCircle = (cx, cy, r, layer) => {
+    push(0, 'CIRCLE'); push(8, layer);
+    push(10, cx.toFixed(3)); push(20, cy.toFixed(3)); push(30, '0.0');
+    push(40, r.toFixed(3));
+  };
+
+  const addText = (x, y, h, txt, layer = 'TEXT', hAlign = 0, vAlign = 2) => {
+    const clean = String(txt)
+      .replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/±/g, '+-')
+      .replace(/°/g, ' deg').replace(/μ/g, 'u').replace(/–/g, '-')
+      .replace(/—/g, '-').replace(/·/g, '*').replace(/π/g, 'pi')
+      .replace(/α/g, 'alpha').replace(/β/g, 'beta').replace(/ₙ/g, '_n')
+      .replace(/ₐ/g, '_a').replace(/₁/g, '1').replace(/₂/g, '2');
+    push(0, 'TEXT'); push(8, layer);
+    push(10, x.toFixed(3)); push(20, y.toFixed(3)); push(30, '0.0');
+    push(40, h.toFixed(2));
+    push(1, clean);
+    if (hAlign !== 0 || vAlign !== 0) {
+      push(72, hAlign);
+      push(11, x.toFixed(3)); push(21, y.toFixed(3)); push(31, '0.0');
+      push(73, vAlign);
+    }
+  };
+
+  // 1. ISO A2 Sheet Frame (594 x 420 mm, 10 mm border)
+  addRect(0, 0, 594, 420, 'THIN');
+  addRect(10, 10, 574, 400, 'BORDER');
+
+  // 2. Front Gear Schematic & Side Full-Section View (ISO 128 First-Angle)
+  const cx = 76, cy = 292;
+  const maxR = 46;
+  const drawScale = Math.min(maxR / (c.da1 / 2), 42 / Math.max(c.b, 10));
+  const rTip = (c.da1 / 2) * drawScale;
+  const rPitch = (c.d1 / 2) * drawScale;
+  const rRoot = (c.df1 / 2) * drawScale;
+  const rBore = Math.max(4.0, rRoot * 0.35);
+
+  // Front View
+  addCircle(cx, cy, rTip, 'VISIBLE');
+  addCircle(cx, cy, rBore, 'VISIBLE');
+  addCircle(cx, cy, rRoot, 'THIN');
+  addCircle(cx, cy, rPitch, 'CENTERLINE');
+  addLine(cx - rTip - 6, cy, cx + rTip + 6, cy, 'CENTERLINE');
+  addLine(cx, cy - rTip - 6, cx, cy + rTip + 6, 'CENTERLINE');
+
+  // Datum Axis A Callout on Front View
+  addLine(cx, cy - rBore, cx, cy - rTip - 10, 'ANNOTATION');
+  addRect(cx - 3.5, cy - rTip - 17, 7, 7, 'ANNOTATION');
+  addText(cx, cy - rTip - 13.5, 3.5, 'A', 'TEXT', 1, 2);
+  addText(cx, cy + rTip + 9, 2.6, `FRONT VIEW (m=${c.m.toFixed(2)}, z=${c.z1})`, 'TEXT', 1, 1);
+
+  // Side Full-Section View (Section A-A)
+  const sx = 172;
+  const halfW = Math.max(8, (c.b * drawScale) / 2);
+  const xL = sx - halfW, xR = sx + halfW;
+
+  addRect(xL, cy + rBore, halfW * 2, rRoot - rBore, 'VISIBLE');
+  addRect(xL, cy - rRoot, halfW * 2, rRoot - rBore, 'VISIBLE');
+  addRect(xL, cy + rRoot, halfW * 2, rTip - rRoot, 'VISIBLE');
+  addRect(xL, cy - rTip, halfW * 2, rTip - rRoot, 'VISIBLE');
+
+  addLine(xL - 3, cy + rPitch, xR + 3, cy + rPitch, 'CENTERLINE');
+  addLine(xL - 3, cy - rPitch, xR + 3, cy - rPitch, 'CENTERLINE');
+  addLine(xL - 7, cy, xR + 7, cy, 'CENTERLINE');
+
+  // ISO 128-50 45-deg Section Hatching
+  const hatchStep = 3.2;
+  for (let hx = xL - (rRoot - rBore); hx < xR; hx += hatchStep) {
+    const ux1 = Math.max(xL, hx), uy1 = cy + rBore + Math.max(0, xL - hx);
+    const ux2 = Math.min(xR, hx + (rRoot - rBore)), uy2 = cy + rBore + Math.min(rRoot - rBore, xR - hx);
+    if (ux2 > ux1) addLine(ux1, uy1, ux2, uy2, 'THIN');
+    const ly1 = cy - rRoot + Math.max(0, xL - hx);
+    const ly2 = cy - rRoot + Math.min(rRoot - rBore, xR - hx);
+    if (ux2 > ux1) addLine(ux1, ly1, ux2, ly2, 'THIN');
+  }
+
+  // Face Width (b) & Outside Diameter (da) Dimensions
+  const dimY = cy - rTip - 9;
+  addLine(xL, cy - rTip, xL, dimY - 2, 'ANNOTATION');
+  addLine(xR, cy - rTip, xR, dimY - 2, 'ANNOTATION');
+  addLine(xL, dimY, xR, dimY, 'ANNOTATION');
+  addText(sx, dimY - 3.5, 2.5, `b = ${c.b.toFixed(2)}`, 'TEXT', 1, 2);
+
+  const dimX = xR + 8;
+  addLine(xR, cy + rTip, dimX + 2, cy + rTip, 'ANNOTATION');
+  addLine(xR, cy - rTip, dimX + 2, cy - rTip, 'ANNOTATION');
+  addLine(dimX, cy - rTip, dimX, cy + rTip, 'ANNOTATION');
+  addText(dimX + 2, cy, 2.5, `da=${c.da1.toFixed(2)}`, 'TEXT', 0, 2);
+
+  addText(sx, cy + rTip + 9, 2.6, 'SECTION A-A (ISO 128-50)', 'TEXT', 1, 1);
+
+  // 3. Standard Manufacturing & Drawing Notes (Bottom-Left)
+  addText(20, 165, 3.3, 'STANDARD MANUFACTURING & DRAWING NOTES:', 'TEXT', 0, 2);
+  let ny = 156;
+  notes.forEach(note => {
+    const words = note.split(' ');
+    let lineBuf = '';
+    words.forEach(w => {
+      if ((lineBuf + ' ' + w).length > 76) {
+        addText(20, ny, 2.4, lineBuf.trim(), 'TEXT', 0, 2);
+        ny -= 4.4;
+        lineBuf = w;
+      } else {
+        lineBuf += ' ' + w;
+      }
+    });
+    if (lineBuf.trim()) {
+      addText(20, ny, 2.4, lineBuf.trim(), 'TEXT', 0, 2);
+      ny -= 6.2;
+    }
+  });
+
+  // 4. Title Block (Bottom-Left)
+  const tbX = 20, tbY = 15, tbW = 205, tbH = 40;
+  addRect(tbX, tbY, tbW, tbH, 'BORDER');
+  addLine(tbX, tbY + 26, tbX + tbW, tbY + 26, 'THIN');
+  addLine(tbX, tbY + 13, tbX + tbW, tbY + 13, 'THIN');
+  addLine(tbX + 125, tbY, tbX + 125, tbY + 26, 'THIN');
+
+  addText(tbX + 4, tbY + 33, 3.2, 'PROJECT YANTRAI - STANDARDIZED GEAR SPECIFICATION SHEET', 'TEXT', 0, 2);
+  addText(tbX + 4, tbY + 19.5, 2.6, `PART: GROUND GEAR (m=${c.m.toFixed(2)} mm, z=${c.z1}, alpha=${c.alpha.toFixed(0)} deg)`, 'TEXT', 0, 2);
+  addText(tbX + 4, tbY + 6.5, 2.4, 'PROJECTION: ISO 128 FIRST-ANGLE | UNITS: mm', 'TEXT', 0, 2);
+  addText(tbX + 128, tbY + 19.5, 2.4, `TOL: ISO 1328-1 GR. ${c.grade}`, 'TEXT', 0, 2);
+  addText(tbX + 128, tbY + 6.5, 2.4, 'SHEET: 1 OF 1 (ISO A2)', 'TEXT', 0, 2);
+
+  // 5. Five-Category Gear Data & Manufacturing Specifications Block (Right)
+  const tx = 238, ty = 404;
+  const cw = [54, 88, 20, 56, 122];
+  const tw = cw.reduce((a, v) => a + v, 0);
+  const bannerH = 14, headerH = 9, rowH = 9.2;
+
+  addRect(tx, ty - bannerH, tw, bannerH, 'BORDER');
+  addText(tx + tw / 2, ty - 4.8, 3.6, 'GEAR DATA & MANUFACTURING SPECIFICATIONS BLOCK', 'TEXT', 1, 2);
+  addText(tx + tw / 2, ty - 10.5, 2.4, `Standard Ground Alloy-Steel Gear Reference Sheet | Module m=${c.m.toFixed(2)} mm | Teeth z=${c.z1} | Pressure Angle alpha=${c.alpha.toFixed(0)} deg`, 'TEXT', 1, 2);
+
+  let yCur = ty - bannerH;
+  const colHeaders = ['Category', 'Parameter', 'Symbol', 'Standard / Formula', 'Value / Specification'];
+  addRect(tx, yCur - headerH, tw, headerH, 'VISIBLE');
+  let xCol = tx;
+  colHeaders.forEach((ch, idx) => {
+    if (idx > 0) addLine(xCol, yCur, xCol, yCur - headerH, 'THIN');
+    addText(xCol + cw[idx] / 2, yCur - headerH / 2, 2.5, ch, 'TEXT', 1, 2);
+    xCol += cw[idx];
+  });
+
+  yCur -= headerH;
+  const totalH = rows.length * rowH;
+  addRect(tx, yCur - totalH, tw, totalH, 'BORDER');
+  xCol = tx;
+  for (let i = 0; i < cw.length - 1; i++) {
+    xCol += cw[i];
+    addLine(xCol, yCur, xCol, yCur - totalH, 'THIN');
+  }
+
+  rows.forEach((r, idx) => {
+    const rTop = yCur - idx * rowH;
+    const rMid = rTop - rowH / 2;
+    if (idx > 0) {
+      addLine(r.cat ? tx : (tx + cw[0]), rTop, tx + tw, rTop, r.cat ? 'VISIBLE' : 'THIN');
+    }
+    const c0 = tx, c1 = tx + cw[0], c2 = c1 + cw[1], c3 = c2 + cw[2], c4 = c3 + cw[3];
+    if (r.cat) addText(c0 + 2, rMid, 2.3, r.cat, 'TEXT', 0, 2);
+    addText(c1 + 2, rMid, 2.2, r.p, 'TEXT', 0, 2);
+    addText(c2 + cw[2] / 2, rMid, 2.3, r.sym, 'TEXT', 1, 2);
+    addText(c3 + 2, rMid, 2.2, r.formula, 'TEXT', 0, 2);
+    addText(c4 + 2, rMid, 2.2, r.valText, 'TEXT', 0, 2);
+  });
+
+  push(0, 'ENDSEC');
+  push(0, 'EOF');
+  return lines.join('\n');
+}
+
+function exportDXF() {
+  const c = computeGear(state);
+  const b = computeGear(baseline);
+  const dxfText = generateDXFString(c, b);
+  const blob = new Blob([dxfText], { type: 'application/dxf' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `Gear_Data_Manufacturing_Sheet_A2_m${c.m}_z${c.z1}.dxf`;
+  a.click();
+  document.getElementById('statusMsg').textContent = `Exported ISO A2 CAD Sheet (.dxf) for m=${c.m}, z=${c.z1}.`;
+}
+
+// ============================================================================
+// INTERACTIVE ISO A2 CAD SHEET SVG PREVIEW (MATCHES DXF 1:1)
+// ============================================================================
+function renderSheetPreview(c, b) {
+  const svg = document.getElementById('dxfPreviewViewport');
+  const rows = buildSpecRows(c, b);
+  const notes = getDrawingNotes(c);
+
+  const cx = 76, cy = 292;
+  const maxR = 46;
+  const drawScale = Math.min(maxR / (c.da1 / 2), 42 / Math.max(c.b, 10));
+  const rTip = (c.da1 / 2) * drawScale;
+  const rPitch = (c.d1 / 2) * drawScale;
+  const rRoot = (c.df1 / 2) * drawScale;
+  const rBore = Math.max(4.0, rRoot * 0.35);
+  const sx = 172;
+  const halfW = Math.max(8, (c.b * drawScale) / 2);
+  const xL = sx - halfW, xR = sx + halfW;
+
+  const tx = 238, ty = 16;
+  const cw = [54, 88, 20, 56, 122];
+  const tw = 340, bannerH = 14, headerH = 9, rowH = 9.2;
+
+  let tableSvg = `
+    <rect x="${tx}" y="${ty}" width="${tw}" height="${bannerH}" fill="#162234" stroke="#94a3b8" stroke-width="0.6"/>
+    <text x="${tx + tw / 2}" y="${ty + 5.5}" text-anchor="middle" fill="#f8fafc" font-size="3.8" font-weight="700">GEAR DATA & MANUFACTURING SPECIFICATIONS BLOCK</text>
+    <text x="${tx + tw / 2}" y="${ty + 11}" text-anchor="middle" fill="#94a3b8" font-size="2.5">Standard Ground Alloy-Steel Gear Reference Sheet | Module m=${c.m.toFixed(2)} mm | Teeth z=${c.z1} | Pressure Angle α=${c.alpha.toFixed(0)}°</text>
+  `;
+
+  let yCur = ty + bannerH;
+  const headers = ['Category', 'Parameter', 'Symbol', 'Standard / Formula', 'Value / Specification'];
+  tableSvg += `<rect x="${tx}" y="${yCur}" width="${tw}" height="${headerH}" fill="#1e293b" stroke="#94a3b8" stroke-width="0.5"/>`;
+  let xCol = tx;
+  headers.forEach((h, i) => {
+    if (i > 0) tableSvg += `<line x1="${xCol}" y1="${yCur}" x2="${xCol}" y2="${yCur + headerH}" stroke="#64748b" stroke-width="0.3"/>`;
+    tableSvg += `<text x="${xCol + cw[i] / 2}" y="${yCur + 5.8}" text-anchor="middle" fill="#38bdf8" font-size="2.6" font-weight="700">${h}</text>`;
+    xCol += cw[i];
+  });
+
+  yCur += headerH;
+  const totalH = rows.length * rowH;
+  tableSvg += `<rect x="${tx}" y="${yCur}" width="${tw}" height="${totalH}" fill="none" stroke="#94a3b8" stroke-width="0.6"/>`;
+  xCol = tx;
+  for (let i = 0; i < cw.length - 1; i++) {
+    xCol += cw[i];
+    tableSvg += `<line x1="${xCol}" y1="${yCur}" x2="${xCol}" y2="${yCur + totalH}" stroke="#475569" stroke-width="0.3"/>`;
+  }
+
+  rows.forEach((r, idx) => {
+    const rTop = yCur + idx * rowH;
+    const rMid = rTop + 5.8;
+    if (idx > 0) {
+      tableSvg += `<line x1="${r.cat ? tx : (tx + cw[0])}" y1="${rTop}" x2="${tx + tw}" y2="${rTop}" stroke="${r.cat ? '#94a3b8' : '#334155'}" stroke-width="${r.cat ? '0.5' : '0.25'}"/>`;
+    }
+    const c0 = tx, c1 = tx + cw[0], c2 = c1 + cw[1], c3 = c2 + cw[2], c4 = c3 + cw[3];
+    if (r.cat) tableSvg += `<text x="${c0 + 2}" y="${rMid}" fill="#fbbf24" font-size="2.3" font-weight="700">${r.cat}</text>`;
+    tableSvg += `<text x="${c1 + 2}" y="${rMid}" fill="#e2e8f0" font-size="2.2">${r.p}</text>`;
+    tableSvg += `<text x="${c2 + cw[2] / 2}" y="${rMid}" text-anchor="middle" fill="#38bdf8" font-size="2.3">${r.displaySym || r.sym}</text>`;
+    tableSvg += `<text x="${c3 + 2}" y="${rMid}" fill="#94a3b8" font-size="2.1">${r.formula}</text>`;
+    tableSvg += `<text x="${c4 + 2}" y="${rMid}" fill="#f8fafc" font-size="2.2" font-weight="600">${r.valText}</text>`;
+  });
+
+  const svgCy = 420 - cy;
+  let notesSvg = `<text x="20" y="255" fill="#38bdf8" font-size="3.3" font-weight="700">STANDARD MANUFACTURING & DRAWING NOTES:</text>`;
+  let ny = 264;
+  notes.forEach(n => {
+    const words = n.split(' ');
+    let line = '';
+    words.forEach(w => {
+      if ((line + ' ' + w).length > 74) {
+        notesSvg += `<text x="20" y="${ny}" fill="#cbd5e1" font-size="2.4">${line.trim()}</text>`;
+        ny += 4.3;
+        line = w;
+      } else line += ' ' + w;
+    });
+    if (line.trim()) {
+      notesSvg += `<text x="20" y="${ny}" fill="#cbd5e1" font-size="2.4">${line.trim()}</text>`;
+      ny += 6.0;
+    }
+  });
+
+  svg.innerHTML = `
+    <rect x="0" y="0" width="594" height="420" fill="#0b111a"/>
+    <rect x="10" y="10" width="574" height="400" fill="none" stroke="#e2e8f0" stroke-width="0.8"/>
+
+    <defs>
+      <pattern id="isoHatch" width="3.5" height="3.5" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+        <line x1="0" y1="0" x2="0" y2="3.5" stroke="#94a3b8" stroke-width="0.45"/>
+      </pattern>
+    </defs>
+
+    <!-- Front Schematic View -->
+    <circle cx="${cx}" cy="${svgCy}" r="${rTip}" fill="none" stroke="#f8fafc" stroke-width="0.6"/>
+    <circle cx="${cx}" cy="${svgCy}" r="${rBore}" fill="none" stroke="#f8fafc" stroke-width="0.6"/>
+    <circle cx="${cx}" cy="${svgCy}" r="${rRoot}" fill="none" stroke="#94a3b8" stroke-width="0.3"/>
+    <circle cx="${cx}" cy="${svgCy}" r="${rPitch}" fill="none" stroke="#f43f5e" stroke-width="0.35" stroke-dasharray="3 1.5"/>
+    <line x1="${cx - rTip - 6}" y1="${svgCy}" x2="${cx + rTip + 6}" y2="${svgCy}" stroke="#f43f5e" stroke-width="0.3" stroke-dasharray="4 1.5 1 1.5"/>
+    <line x1="${cx}" y1="${svgCy - rTip - 6}" x2="${cx}" y2="${svgCy + rTip + 6}" stroke="#f43f5e" stroke-width="0.3" stroke-dasharray="4 1.5 1 1.5"/>
+    <line x1="${cx}" y1="${svgCy + rBore}" x2="${cx}" y2="${svgCy + rTip + 10}" stroke="#34d399" stroke-width="0.4"/>
+    <rect x="${cx - 3.5}" y="${svgCy + rTip + 10}" width="7" height="7" fill="none" stroke="#34d399" stroke-width="0.4"/>
+    <text x="${cx}" y="${svgCy + rTip + 14.8}" text-anchor="middle" fill="#34d399" font-size="3.5">A</text>
+    <text x="${cx}" y="${svgCy - rTip - 9}" text-anchor="middle" fill="#e2e8f0" font-size="2.6">FRONT VIEW (m=${c.m.toFixed(2)}, z=${c.z1})</text>
+
+    <!-- Side Full-Section View (Section A-A) -->
+    <rect x="${xL}" y="${svgCy - rRoot}" width="${halfW * 2}" height="${rRoot - rBore}" fill="url(#isoHatch)" stroke="#f8fafc" stroke-width="0.55"/>
+    <rect x="${xL}" y="${svgCy + rBore}" width="${halfW * 2}" height="${rRoot - rBore}" fill="url(#isoHatch)" stroke="#f8fafc" stroke-width="0.55"/>
+    <rect x="${xL}" y="${svgCy - rTip}" width="${halfW * 2}" height="${rTip - rRoot}" fill="none" stroke="#f8fafc" stroke-width="0.55"/>
+    <rect x="${xL}" y="${svgCy + rRoot}" width="${halfW * 2}" height="${rTip - rRoot}" fill="none" stroke="#f8fafc" stroke-width="0.55"/>
+    <line x1="${xL - 3}" y1="${svgCy - rPitch}" x2="${xR + 3}" y2="${svgCy - rPitch}" stroke="#f43f5e" stroke-width="0.35" stroke-dasharray="3 1.5"/>
+    <line x1="${xL - 3}" y1="${svgCy + rPitch}" x2="${xR + 3}" y2="${svgCy + rPitch}" stroke="#f43f5e" stroke-width="0.35" stroke-dasharray="3 1.5"/>
+    <line x1="${xL - 7}" y1="${svgCy}" x2="${xR + 7}" y2="${svgCy}" stroke="#f43f5e" stroke-width="0.3" stroke-dasharray="4 1.5 1 1.5"/>
+
+    <!-- Dimensions b & da -->
+    <line x1="${xL}" y1="${svgCy + rTip}" x2="${xL}" y2="${svgCy + rTip + 11}" stroke="#34d399" stroke-width="0.3"/>
+    <line x1="${xR}" y1="${svgCy + rTip}" x2="${xR}" y2="${svgCy + rTip + 11}" stroke="#34d399" stroke-width="0.3"/>
+    <line x1="${xL}" y1="${svgCy + rTip + 9}" x2="${xR}" y2="${svgCy + rTip + 9}" stroke="#34d399" stroke-width="0.35"/>
+    <text x="${sx}" y="${svgCy + rTip + 13.5}" text-anchor="middle" fill="#34d399" font-size="2.5">b = ${c.b.toFixed(2)}</text>
+    <line x1="${xR}" y1="${svgCy - rTip}" x2="${xR + 10}" y2="${svgCy - rTip}" stroke="#34d399" stroke-width="0.3"/>
+    <line x1="${xR}" y1="${svgCy + rTip}" x2="${xR + 10}" y2="${svgCy + rTip}" stroke="#34d399" stroke-width="0.3"/>
+    <line x1="${xR + 8}" y1="${svgCy - rTip}" x2="${xR + 8}" y2="${svgCy + rTip}" stroke="#34d399" stroke-width="0.35"/>
+    <text x="${xR + 10}" y="${svgCy + 1}" fill="#34d399" font-size="2.5">dₐ=${c.da1.toFixed(2)}</text>
+    <text x="${sx}" y="${svgCy - rTip - 9}" text-anchor="middle" fill="#e2e8f0" font-size="2.6">SECTION A-A (ISO 128-50)</text>
+
+    ${notesSvg}
+
+    <!-- Title Block -->
+    <rect x="20" y="365" width="205" height="40" fill="#111926" stroke="#e2e8f0" stroke-width="0.6"/>
+    <line x1="20" y1="379" x2="225" y2="379" stroke="#64748b" stroke-width="0.35"/>
+    <line x1="20" y1="392" x2="225" y2="392" stroke="#64748b" stroke-width="0.35"/>
+    <line x1="145" y1="379" x2="145" y2="405" stroke="#64748b" stroke-width="0.35"/>
+    <text x="24" y="373" fill="#38bdf8" font-size="3.1" font-weight="700">PROJECT YANTRAI — STANDARDIZED GEAR SPECIFICATION SHEET</text>
+    <text x="24" y="386.5" fill="#e2e8f0" font-size="2.6">PART: GROUND GEAR (m=${c.m.toFixed(2)} mm, z=${c.z1}, α=${c.alpha.toFixed(0)}°)</text>
+    <text x="24" y="399.5" fill="#94a3b8" font-size="2.4">PROJECTION: ISO 128 FIRST-ANGLE | UNITS: mm</text>
+    <text x="148" y="386.5" fill="#fbbf24" font-size="2.4">TOL: ISO 1328-1 GR. ${c.grade}</text>
+    <text x="148" y="399.5" fill="#94a3b8" font-size="2.4">SHEET: 1 OF 1 (ISO A2)</text>
+
+    ${tableSvg}
+  `;
+}
+
+// ============================================================================
+// UI RENDERING (INPUTS, KPI, WARNINGS, 5-CATEGORY TABLE, NOTES, FORMULAS)
+// ============================================================================
+function renderInputs() {
+  const grid = document.getElementById('inputsGrid');
+  const isStd = termMode === 'standard';
+  document.getElementById('termBadge').textContent = isStd ? 'Standard Spur Table' : 'ISO 21771 Helical';
+
+  grid.innerHTML = INPUT_DEFS
+    .filter(def => !(appMode === 'single' && def.pairOnly))
+    .map(def => {
+      let name = isStd ? def.stdName : def.isoName;
+      let sym = isStd ? def.stdSym : def.isoSym;
+      if (appMode === 'single' && def.singleStdName) {
+        name = isStd ? def.singleStdName : def.singleIsoName;
+        sym = isStd ? def.singleStdSym : def.singleIsoSym;
+      }
+      return `
+        <div class="field">
+          <label for="inp_${def.key}">
+            <span>${name}</span>
+            <span class="sym">${sym}</span>
+          </label>
+          <div class="field-input-row">
+            <input type="number" id="inp_${def.key}" step="${def.step}" value="${state[def.key]}"
+              oninput="onInputChange('${def.key}', this.value)">
+            ${def.unit ? `<span class="unit">${def.unit}</span>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+  const autoDp = +(1.728 * state.m).toFixed(4);
+  const extra = document.getElementById('extraToggles');
+  extra.innerHTML = `
+    <div class="toggle-row">
+      <span>Auto Std Pin (1.728 m = ${autoDp} mm)</span>
+      <input type="checkbox" ${state.autoPin ? 'checked' : ''} onchange="state.autoPin=this.checked; renderInputs(); renderAll()">
+    </div>
+    ${!state.autoPin ? `
+      <div class="field" style="margin-top:8px;">
+        <label for="inp_dp"><span>Measuring Pin Diameter</span><span class="sym">D_p</span></label>
+        <div class="field-input-row">
+          <input type="number" id="inp_dp" step="0.01" value="${state.dp}" oninput="onInputChange('dp', this.value)">
+          <span class="unit">mm</span>
+        </div>
+      </div>
+    ` : ''}
+    ${appMode === 'pair' ? `
+      <div class="toggle-row">
+        <span>ISO Tip Shortening (k-factor)</span>
+        <input type="checkbox" ${state.tipShorten ? 'checked' : ''} onchange="state.tipShorten=this.checked; renderAll()">
+      </div>
+    ` : ''}
+  `;
+}
+
+function onInputChange(key, rawVal) {
+  const val = parseFloat(rawVal);
+  if (!Number.isNaN(val)) {
+    state[key] = val;
+    renderAll();
+  }
+}
+
+function applyMaterialPreset(matKey) {
+  state.material = matKey;
+  renderAll();
+}
+
+const fmt = (n, dec = 2) => {
+  if (!Number.isFinite(n)) return '—';
+  return n.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+};
+
+function renderKPIs(c) {
+  const isStd = termMode === 'standard';
+  const strip = document.getElementById('kpiStrip');
+  if (appMode === 'pair') {
+    strip.innerHTML = `
+      <div class="kpi-card">
+        <div class="k-label"><span>Gear Ratio</span><span>i = z₂/z₁</span></div>
+        <div class="k-val">${fmt(c.ratio, 2)} : 1</div>
+        <div class="k-sub">Output: ${fmt(c.rpm2, 0)} rpm · ${fmt(c.T2, 1)} Nm</div>
+      </div>
+      <div class="kpi-card">
+        <div class="k-label"><span>${isStd ? 'Center Distance (a)' : 'Operating Centre (a_w)'}</span><span>mm</span></div>
+        <div class="k-val">${fmt(isStd ? c.a0 : c.aw, 2)}</div>
+        <div class="k-sub">Backlash jₙ: ${fmt(c.jnMin, 3)}–${fmt(c.jnMax, 3)} mm</div>
+      </div>
+      <div class="kpi-card">
+        <div class="k-label"><span>Span / Over-Pin (Pinion)</span><span>k = ${c.kSpan}T</span></div>
+        <div class="k-val">${fmt(c.wk, 3)} mm</div>
+        <div class="k-sub">Over-Pin M (D_p=${fmt(c.dp,2)}): ${fmt(c.md, 3)} mm</div>
+      </div>
+      <div class="kpi-card">
+        <div class="k-label"><span>ISO 1328-1 Quality</span><span>Grade ${c.grade}</span></div>
+        <div class="k-val">F_α ≤ ${fmt(c.iso1328.Fa, 3)}</div>
+        <div class="k-sub">F_p ≤ ${fmt(c.iso1328.Fp, 3)} · F_r ≤ ${fmt(c.iso1328.Fr, 3)} mm</div>
+      </div>
+    `;
+  } else {
+    strip.innerHTML = `
+      <div class="kpi-card">
+        <div class="k-label"><span>${isStd ? 'Pitch Diameter (d)' : 'Reference PCD (d)'}</span><span>mm</span></div>
+        <div class="k-val">${fmt(c.d1, 3)}</div>
+        <div class="k-sub">Tip d_a: ${fmt(c.da1, 3)} · Root d_f: ${fmt(c.df1, 3)} mm</div>
+      </div>
+      <div class="kpi-card">
+        <div class="k-label"><span>Span Measurement (W_k)</span><span>k = ${c.kSpan}T</span></div>
+        <div class="k-val">${fmt(c.wk, 3)} mm</div>
+        <div class="k-sub">Over-Pin M (D_p=${fmt(c.dp,2)}): ${fmt(c.md, 3)} mm</div>
+      </div>
+      <div class="kpi-card">
+        <div class="k-label"><span>ISO 1328-1 Quality</span><span>Grade ${c.grade}</span></div>
+        <div class="k-val">F_α ≤ ${fmt(c.iso1328.Fa, 3)}</div>
+        <div class="k-sub">F_p ≤ ${fmt(c.iso1328.Fp, 3)} · F_r ≤ ${fmt(c.iso1328.Fr, 3)} mm</div>
+      </div>
+      <div class="kpi-card">
+        <div class="k-label"><span>Mating Center (z₂=${c.z2})</span><span>a · jₙ</span></div>
+        <div class="k-val">${fmt(c.a0, 3)} mm</div>
+        <div class="k-sub">Backlash jₙ: ${fmt(c.jnMin, 3)}–${fmt(c.jnMax, 3)} mm</div>
+      </div>
+    `;
+  }
+}
+
+function renderWarnings(c) {
+  const banner = document.getElementById('warningBanner');
+  const crits = [];
+  const cautions = [];
+
+  if (appMode === 'pair') {
+    if (!Number.isFinite(c.aw)) crits.push('Invalid operating center distance.');
+    if (!Number.isFinite(c.ea) || c.ea < 1.0) crits.push(`Transverse contact ratio ε_α = ${fmt(c.ea, 2)} (< 1.0).`);
+    else if (c.ea < 1.2) cautions.push(`Low transverse contact ratio ε_α = ${fmt(c.ea, 2)} (recommended ≥ 1.2).`);
+    if (c.x1 < c.xMin1) cautions.push(`Pinion undercut risk: x₁ (${c.x1}) < x_min (${fmt(c.xMin1, 2)}).`);
+    if (c.x2 < c.xMin2) cautions.push(`Gear undercut risk: x₂ (${c.x2}) < x_min (${fmt(c.xMin2, 2)}).`);
+    if (c.sa1 < 0.25 * c.m || c.sa2 < 0.25 * c.m) crits.push('Pointed tooth tip warning: s_a < 0.25·m.');
+  } else {
+    if (c.x1 < c.xMin1) cautions.push(`Undercut risk: profile shift x (${c.x1}) < minimum shift (${fmt(c.xMin1, 2)}).`);
+    if (c.sa1 < 0.25 * c.m) crits.push(`Pointed tooth tip warning: s_a = ${fmt(c.sa1, 2)} mm (< 0.25·m).`);
+    if (c.beta > 0 && c.b < c.minWidthSpan) cautions.push(`Face width b (${c.b} mm) narrower than span contact width (${fmt(c.minWidthSpan, 1)} mm).`);
+  }
+  if (c.v > 25 && c.grade > 6) cautions.push(`Pitch velocity ${fmt(c.v, 1)} m/s requires ISO 1328 Grade ≤ 6 ground teeth.`);
+
+  if (crits.length) {
+    banner.className = 'warn-banner warn-crit';
+    banner.innerHTML = `<strong>CRITICAL DESIGN ALERT:</strong> ${crits.concat(cautions).join(' ')}`;
+  } else if (cautions.length) {
+    banner.className = 'warn-banner warn-caution';
+    banner.innerHTML = `<strong>ENGINEERING CAUTION:</strong> ${cautions.join(' ')}`;
+  } else {
+    banner.className = 'warn-banner warn-ok';
+    banner.innerHTML = `<strong>SPECIFICATION VALIDATED:</strong> Geometry, ISO 1328-1 Grade ${c.grade} tolerances, and DXF A2 drawing block verified.`;
+  }
+}
+
+function renderForces(c, b) {
+  const maxF = Math.max(c.ft, c.fr, c.fa, b.ft, b.fr, b.fa, 1);
+  const items = [
+    { name: 'Tangential Force (F_t)', cur: c.ft, base: b.ft },
+    { name: 'Radial Force (F_r)',     cur: c.fr, base: b.fr },
+    { name: 'Axial Thrust (F_a)',     cur: c.fa, base: b.fa }
+  ];
+  document.getElementById('forcesBox').innerHTML = items.map(it => {
+    const wCur = Math.min(100, (100 * it.cur) / maxF);
+    const wBase = Math.min(100, (100 * it.base) / maxF);
+    return `
+      <div class="force-item">
+        <div class="force-head">
+          <span>${it.name}</span>
+          <strong>${fmt(it.cur, 1)} N <span style="color:var(--text-muted);font-weight:400;">(base ${fmt(it.base, 1)})</span></strong>
+        </div>
+        <div class="force-track">
+          <div class="force-bar" style="width:${wCur}%"></div>
+          <div class="base-tick" style="left:${wBase}%" title="Baseline: ${fmt(it.base, 1)} N"></div>
+        </div>
+      </div>
+    `;
+  }).join('') + `
+    <div style="font-size:12px;color:var(--text-muted);margin-top:8px;display:flex;justify-content:space-between;">
+      <span>Resultant (F_res): <strong style="color:var(--text-main);">${fmt(c.fres, 1)} N</strong></span>
+      <span>Load/Width: <strong style="color:var(--text-main);">${fmt(c.loadPerWidth, 1)} N/mm</strong></span>
+    </div>
+  `;
+}
+
+function renderTable(c, b) {
+  const rows = buildSpecRows(c, b);
+  document.getElementById('tableBadge').textContent = `ISO 53 / ISO 1328-1 Grade ${c.grade}`;
+
+  let html = '';
+  rows.forEach(r => {
+    if (r.cat) {
+      html += `<tr class="cat-row"><td colspan="6">${r.cat}</td></tr>`;
+    }
+    if (r.num === undefined) {
+      html += `
+        <tr>
+          <td>${r.p}</td>
+          <td>${r.displaySym || r.sym}</td>
+          <td>${r.formula}</td>
+          <td><strong>${r.valText}</strong></td>
+          <td>${r.baseText || '—'}</td>
+          <td class="neu">${r.chg || '—'}</td>
+        </tr>
+      `;
+    } else {
+      const diff = r.num - r.bNum;
+      let cls = 'neu', diffStr = '0';
+      if (Number.isFinite(diff) && Math.abs(diff) >= 1e-4) {
+        cls = diff > 0 ? 'pos' : 'neg';
+        diffStr = (diff > 0 ? '+' : '') + fmt(diff, r.d);
+      }
+      const tolSpan = r.tol ? `<span class="tol-tag">${r.tol}</span>` : '';
+      html += `
+        <tr>
+          <td>${r.p}</td>
+          <td>${r.displaySym || r.sym}</td>
+          <td>${r.formula}</td>
+          <td><strong>${fmt(r.num, r.d)}</strong> ${tolSpan} ${r.u}</td>
+          <td>${fmt(r.bNum, r.d)} ${r.u}</td>
+          <td class="${cls}">${diffStr}</td>
+        </tr>
+      `;
+    }
+  });
+  document.getElementById('specTableBody').innerHTML = html;
+}
+
+function renderDrawingNotes(c) {
+  const notes = getDrawingNotes(c);
+  document.getElementById('drawingNotesGrid').innerHTML = notes.map(n => {
+    const colonIdx = n.indexOf(':');
+    const title = n.slice(0, colonIdx);
+    const body = n.slice(colonIdx + 1).trim();
+    return `<div class="note-card"><strong>${title}</strong>${body}</div>`;
+  }).join('');
+}
+
+function renderFormulas() {
+  const isStd = termMode === 'standard';
+  const box = document.getElementById('formulaBox');
+  if (isStd) {
+    box.innerHTML = `
+      <details open>
+        <summary>Standard Spur Gear & Inspection Equations (Active Terminology)</summary>
+        <p><strong>Pitch diameter:</strong> d = m·z  |  <strong>Tip (outside) diameter:</strong> dₐ = d + 2m(1 + x)  |  <strong>Root diameter:</strong> d_f = d − 2m(1.25 − x).</p>
+        <p><strong>Base circle diameter:</strong> d_b = d·cos(α)  |  <strong>Circular pitch:</strong> p = π·m  |  <strong>Nominal tooth thickness:</strong> s = π·m / 2  |  <strong>Center distance:</strong> a = m(z₁ + z₂) / 2.</p>
+        <p><strong>Span measurement:</strong> W_k = m cos α [π(k − 0.5) + z inv α] + 2x m sin α  |  <strong>Measurement over pins:</strong> M = (d_b / cos α_p) + D_p (even z).</p>
+      </details>
+    `;
+  } else {
+    box.innerHTML = `
+      <details open>
+        <summary>ISO 21771 / DIN 3960 Helical & Shifted Equations (Active Terminology)</summary>
+        <p><strong>Transverse geometry:</strong> mₜ = mₙ / cos β; αₜ = atan(tan αₙ / cos β); d = z·mₜ; d_b = d·cos αₜ; dₐ = d + 2mₙ(1 + x + k); d_f = d − 2mₙ(1.25 − x).</p>
+        <p><strong>Operating center distance:</strong> inv α_w = inv αₜ + 2(x₁ + x₂)tan αₙ / (z₁ + z₂); a_w = a₀·cos αₜ / cos α_w.</p>
+        <p><strong>Contact ratios & forces:</strong> ε_α = [√(rₐ₁² − r_b1²) + √(rₐ₂² − r_b2²) − a_w sin α_w] / (π mₜ cos αₜ); ε_β = b sin β / (π mₙ); Fₜ = 2000T / d_w1, Fᵣ = Fₜ tan α_w, Fₐ = Fₜ tan β.</p>
+      </details>
+    `;
+  }
+}
+
+function exportSpecCSV() {
+  const rows = [];
+  document.querySelectorAll('.spec-table tr').forEach(tr => {
+    const cells = Array.from(tr.querySelectorAll('th, td')).map(td => `"${td.innerText.replace(/\s+/g, ' ').trim()}"`);
+    rows.push(cells.join(','));
+  });
+  const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `Gear_Data_Manufacturing_Spec_m${state.m}_z${state.z1}.csv`;
+  a.click();
+}
+
+// ============================================================================
+// 2D INVOLUTE SVG VISUALIZER
+// ============================================================================
+function buildInvoluteGearPath(z, d, db, da, df, st, phaseAngle) {
+  const rPitch = d / 2, rBase = db / 2, rTip = da / 2, rRoot = Math.max(2, df / 2);
+  const renderZ = z > 120 ? 120 : z;
+  const scaleZ = z / renderZ;
+  const pitchAngle = (2 * Math.PI) / renderZ;
+
+  const halfThickAngle = Math.min(pitchAngle * 0.42, (st / d) * scaleZ);
+  const invAt = rBase < rPitch ? (Math.tan(Math.acos(rBase / rPitch)) - Math.acos(rBase / rPitch)) : 0;
+
+  function involuteAngleAt(r) {
+    if (r <= rBase) return halfThickAngle + invAt;
+    const a = Math.acos(Math.min(1, rBase / r));
+    return Math.max(0.004, halfThickAngle + invAt - (Math.tan(a) - a));
+  }
+
+  const baseHalfAng = involuteAngleAt(rBase);
+  const rootHalfAng = Math.min(pitchAngle * 0.46, baseHalfAng * 1.12);
+  const steps = 5;
+  let cmds = [];
+
+  for (let i = 0; i < renderZ; i++) {
+    const centerAng = phaseAngle + i * pitchAngle;
+    const pts = [];
+    pts.push([rRoot, centerAng - rootHalfAng]);
+    if (rBase > rRoot) pts.push([rBase, centerAng - baseHalfAng]);
+    const rStart = Math.max(rBase, rRoot);
+    for (let s = 1; s <= steps; s++) {
+      const r = rStart + ((rTip - rStart) * s) / steps;
+      pts.push([r, centerAng - involuteAngleAt(r)]);
+    }
+    for (let s = steps; s >= 1; s--) {
+      const r = rStart + ((rTip - rStart) * s) / steps;
+      pts.push([r, centerAng + involuteAngleAt(r)]);
+    }
+    if (rBase > rRoot) pts.push([rBase, centerAng + baseHalfAng]);
+    pts.push([rRoot, centerAng + rootHalfAng]);
+
+    pts.forEach(([r, ang], idx) => {
+      cmds.push((i === 0 && idx === 0 ? 'M' : 'L') + (r * Math.cos(ang)).toFixed(2) + ',' + (r * Math.sin(ang)).toFixed(2));
+    });
+  }
+  cmds.push('Z');
+  return cmds.join(' ');
+}
+
+function render2D(c) {
+  const svg = document.getElementById('svgViewport');
+  const scheme = COLOR_SCHEMES[document.getElementById('gearColorSelect').value];
+  const bg = document.getElementById('bgColorSelect').value;
+  const isLightBg = (bg === '#f1f5f9');
+  const labelFill = isLightBg ? '#0f172a' : '#e2e8f0';
+  const dimStroke = isLightBg ? '#334155' : '#cbd5e1';
+
+  if (appMode === 'pair') {
+    const dist = Number.isFinite(c.aw) ? c.aw : c.a0;
+    const totalW = dist + (c.da1 + c.da2) / 2;
+    const maxH = Math.max(c.da1, c.da2);
+    const scale = Math.min(640 / totalW, 280 / maxH);
+
+    const cx1 = 380 - (totalW * scale) / 2 + (c.da1 * scale) / 2;
+    const cx2 = cx1 + dist * scale;
+    const cy = 180;
+
+    const phase1 = animAngle;
+    const phase2 = Math.PI - (animAngle * c.z1) / c.z2 + Math.PI / c.z2;
+
+    const p1 = buildInvoluteGearPath(c.z1, c.d1 * scale, c.db1 * scale, c.da1 * scale, c.df1 * scale, c.s1 * scale, phase1);
+    const p2 = buildInvoluteGearPath(c.z2, c.d2 * scale, c.db2 * scale, c.da2 * scale, c.df2 * scale, c.s2 * scale, phase2);
+
+    let overlays = '';
+    if (overlays2D.pitch) {
+      overlays += `
+        <circle cx="${cx1}" cy="${cy}" r="${(c.d1 * scale) / 2}" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-dasharray="6 4"/>
+        <circle cx="${cx2}" cy="${cy}" r="${(c.d2 * scale) / 2}" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-dasharray="6 4"/>
+      `;
+    }
+    if (overlays2D.base) {
+      overlays += `
+        <circle cx="${cx1}" cy="${cy}" r="${(c.db1 * scale) / 2}" fill="none" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="3 3"/>
+        <circle cx="${cx2}" cy="${cy}" r="${(c.db2 * scale) / 2}" fill="none" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="3 3"/>
+      `;
+    }
+    if (overlays2D.loa && Number.isFinite(c.awAng)) {
+      const pitchX = cx1 + ((c.dw1 * scale) / 2);
+      const awRad = c.awAng * RAD;
+      const len = Math.min(c.da1, c.da2) * scale * 0.45;
+      const dx = Math.sin(awRad) * len;
+      const dy = Math.cos(awRad) * len;
+      overlays += `
+        <line x1="${pitchX - dx}" y1="${cy + dy}" x2="${pitchX + dx}" y2="${cy - dy}" stroke="#f43f5e" stroke-width="2" stroke-dasharray="4 3"/>
+        <circle cx="${pitchX}" cy="${cy}" r="3.5" fill="#f43f5e"/>
+      `;
+    }
+
+    const cdLabel = termMode === 'standard' ? `Center distance (a): ${fmt(c.a0, 3)} mm` : `Operating centre (a_w): ${fmt(c.aw, 3)} mm`;
+
+    svg.innerHTML = `
+      <g transform="translate(${cx1},${cy})">
+        <path d="${p1}" fill="${scheme.g1}" stroke="${scheme.stroke1}" stroke-width="1.2"/>
+        <circle r="${Math.max(4, c.df1 * scale * 0.16)}" fill="${bg}" stroke="${scheme.stroke1}" stroke-width="1.5"/>
+      </g>
+      <g transform="translate(${cx2},${cy})">
+        <path d="${p2}" fill="${scheme.g2}" stroke="${scheme.stroke2}" stroke-width="1.2"/>
+        <circle r="${Math.max(5, c.df2 * scale * 0.16)}" fill="${bg}" stroke="${scheme.stroke2}" stroke-width="1.5"/>
+      </g>
+      ${overlays}
+      <line x1="${cx1}" y1="344" x2="${cx2}" y2="344" stroke="${dimStroke}" stroke-width="1.2"/>
+      <line x1="${cx1}" y1="${cy}" x2="${cx1}" y2="350" stroke="${dimStroke}" stroke-dasharray="3 3" opacity="0.6"/>
+      <line x1="${cx2}" y1="${cy}" x2="${cx2}" y2="350" stroke="${dimStroke}" stroke-dasharray="3 3" opacity="0.6"/>
+      <text x="${(cx1 + cx2) / 2}" y="366" text-anchor="middle" fill="${labelFill}" font-size="12.5" font-weight="600">${cdLabel}</text>
+    `;
+  } else {
+    const scale = Math.min(275 / c.da1, 275 / c.da1);
+    const cx = 220;
+    const cy = 190;
+    const p1 = buildInvoluteGearPath(c.z1, c.d1 * scale, c.db1 * scale, c.da1 * scale, c.df1 * scale, c.s1 * scale, animAngle);
+
+    let overlays = '';
+    if (overlays2D.pitch) {
+      overlays += `<circle cx="${cx}" cy="${cy}" r="${(c.d1 * scale) / 2}" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="6 4"/>`;
+    }
+    if (overlays2D.base) {
+      overlays += `<circle cx="${cx}" cy="${cy}" r="${(c.db1 * scale) / 2}" fill="none" stroke="#f59e0b" stroke-width="1.3" stroke-dasharray="3 3"/>`;
+    }
+
+    const insetX = 585;
+    const insetBaseY = 305;
+    const toothScale = 185 / Math.max(0.5, c.h1);
+    const hPx = c.h1 * toothScale;
+    const sPx = c.s1 * toothScale;
+    const saPx = (Number.isFinite(c.sa1) ? c.sa1 : c.s1 * 0.45) * toothScale;
+    const rootPx = sPx * 1.28;
+    const pitchY = insetBaseY - (c.hf1 * toothScale);
+    const tipY = insetBaseY - hPx;
+
+    svg.innerHTML = `
+      <g transform="translate(${cx},${cy})">
+        <path d="${p1}" fill="${scheme.g1}" stroke="${scheme.stroke1}" stroke-width="1.3"/>
+        <circle r="${Math.max(6, c.df1 * scale * 0.18)}" fill="${bg}" stroke="${scheme.stroke1}" stroke-width="1.6"/>
+      </g>
+      ${overlays}
+      <text x="${cx}" y="365" text-anchor="middle" fill="${labelFill}" font-size="12.5" font-weight="600">
+        z = ${c.z1} · d = ${fmt(c.d1, 3)} mm · dₐ = ${fmt(c.da1, 3)} mm
+      </text>
+
+      <rect x="445" y="22" width="285" height="332" rx="10" fill="rgba(15,23,42,0.45)" stroke="${dimStroke}" stroke-opacity="0.4"/>
+      <text x="587" y="44" text-anchor="middle" fill="${labelFill}" font-size="12" font-weight="700">ZOOMED TOOTH & INSPECTION</text>
+
+      <polygon points="${insetX - rootPx / 2},${insetBaseY} ${insetX - sPx / 2},${pitchY} ${insetX - saPx / 2},${tipY} ${insetX + saPx / 2},${tipY} ${insetX + sPx / 2},${pitchY} ${insetX + rootPx / 2},${insetBaseY}"
+        fill="${scheme.g1}" stroke="${scheme.stroke1}" stroke-width="1.6"/>
+
+      <line x1="470" y1="${pitchY}" x2="705" y2="${pitchY}" stroke="#38bdf8" stroke-dasharray="5 3" stroke-width="1.3"/>
+      <text x="472" y="${pitchY - 5}" fill="#38bdf8" font-size="11" font-weight="600">Pitch Line (s = ${fmt(c.s1, 3)} mm)</text>
+
+      <text x="587" y="${(tipY + pitchY) / 2 + 4}" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">hₐ = ${fmt(c.ha1, 3)}</text>
+      <text x="587" y="${(pitchY + insetBaseY) / 2 + 4}" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">h_f = ${fmt(c.hf1, 3)}</text>
+      <text x="587" y="336" text-anchor="middle" fill="${labelFill}" font-size="11.5">W_k (${c.kSpan}T) = ${fmt(c.wk, 3)} · M = ${fmt(c.md, 3)} mm</text>
+    `;
+  }
+}
+
+// ============================================================================
+// 3D WEBGL CAD ENGINE (THREE.JS r128) — SOLID NX MATTE FINISH
+// ============================================================================
+let scene3D, camera3D, renderer3D, controls3D, gearGroup3D, mesh1_3D, mesh2_3D;
+let threeInitialized = false;
+
+function initThree() {
+  if (threeInitialized || typeof THREE === 'undefined') return;
+  const container = document.getElementById('threeViewport');
+  const w = container.clientWidth || 760;
+  const h = container.clientHeight || 380;
+
+  scene3D = new THREE.Scene();
+  scene3D.background = new THREE.Color(document.getElementById('bgColorSelect').value);
+
+  camera3D = new THREE.PerspectiveCamera(40, w / h, 0.5, 5000);
+  camera3D.position.set(0, -140, 220);
+
+  renderer3D = new THREE.WebGLRenderer({ antialias: true });
+  renderer3D.setSize(w, h);
+  renderer3D.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer3D.domElement);
+
+  controls3D = new THREE.OrbitControls(camera3D, renderer3D.domElement);
+  controls3D.enableDamping = true;
+  controls3D.dampingFactor = 0.08;
+
+  const amb = new THREE.AmbientLight(0xffffff, 0.72);
+  scene3D.add(amb);
+
+  const dir1 = new THREE.DirectionalLight(0xffffff, 0.55);
+  dir1.position.set(150, 200, 250);
+  scene3D.add(dir1);
+
+  const dir2 = new THREE.DirectionalLight(0xffffff, 0.32);
+  dir2.position.set(-180, -150, 120);
+  scene3D.add(dir2);
+
+  gearGroup3D = new THREE.Group();
+  scene3D.add(gearGroup3D);
+  threeInitialized = true;
+
+  window.addEventListener('resize', () => {
+    if (!threeInitialized || viewMode !== '3d') return;
+    const nw = container.clientWidth || 760;
+    const nh = container.clientHeight || 380;
+    camera3D.aspect = nw / nh;
+    camera3D.updateProjectionMatrix();
+    renderer3D.setSize(nw, nh);
+  });
+}
+
+function create2DGearPoints(z, d, db, da, df, st) {
+  const renderZ = z > 90 ? 90 : z;
+  const scaleZ = z / renderZ;
+  const pitchAng = (2 * Math.PI) / renderZ;
+  const rPitch = d / 2, rBase = db / 2, rTip = da / 2, rRoot = Math.max(1.5, df / 2);
+
+  const halfThick = Math.min(pitchAng * 0.42, (st / d) * scaleZ);
+  const invAt = rBase < rPitch ? (Math.tan(Math.acos(rBase / rPitch)) - Math.acos(rBase / rPitch)) : 0;
+
+  const invAng = r => {
+    if (r <= rBase) return halfThick + invAt;
+    const a = Math.acos(Math.min(1, rBase / r));
+    return Math.max(0.004, halfThick + invAt - (Math.tan(a) - a));
+  };
+
+  const baseAng = invAng(rBase);
+  const rootAng = Math.min(pitchAng * 0.46, baseAng * 1.12);
+  const pts = [];
+
+  for (let i = 0; i < renderZ; i++) {
+    const c = i * pitchAng;
+    pts.push([rRoot * Math.cos(c - rootAng), rRoot * Math.sin(c - rootAng)]);
+    if (rBase > rRoot) pts.push([rBase * Math.cos(c - baseAng), rBase * Math.sin(c - baseAng)]);
+    const r0 = Math.max(rBase, rRoot);
+    for (let s = 1; s <= 4; s++) {
+      const r = r0 + ((rTip - r0) * s) / 4;
+      const a = c - invAng(r);
+      pts.push([r * Math.cos(a), r * Math.sin(a)]);
+    }
+    for (let s = 4; s >= 1; s--) {
+      const r = r0 + ((rTip - r0) * s) / 4;
+      const a = c + invAng(r);
+      pts.push([r * Math.cos(a), r * Math.sin(a)]);
+    }
+    if (rBase > rRoot) pts.push([rBase * Math.cos(c + baseAng), rBase * Math.sin(c + baseAng)]);
+    pts.push([rRoot * Math.cos(c + rootAng), rRoot * Math.sin(c + rootAng)]);
+  }
+  return pts;
+}
+
+function buildHelicalGearMesh(z, d, db, da, df, st, b, betaDeg, handSign, colorHex) {
+  const pts2D = create2DGearPoints(z, d, db, da, df, st);
+  const nPts = pts2D.length;
+  const rBore = Math.max(1.2, df * 0.16);
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: colorHex,
+    metalness: 0.0,
+    roughness: 0.84,
+    wireframe: opts3D.wireframe,
+    side: THREE.DoubleSide
+  });
+
+  if (Math.abs(betaDeg) < 0.1) {
+    const shape = new THREE.Shape();
+    pts2D.forEach(([x, y], i) => (i === 0 ? shape.moveTo(x, y) : shape.lineTo(x, y)));
+    shape.closePath();
+
+    const hole = new THREE.Path();
+    hole.absarc(0, 0, rBore, 0, Math.PI * 2, true);
+    shape.holes.push(hole);
+
+    const geom = new THREE.ExtrudeGeometry(shape, { depth: b, bevelEnabled: false, curveSegments: 1 });
+    geom.translate(0, 0, -b / 2);
+    return new THREE.Mesh(geom, mat);
+  }
+
+  const slices = Math.max(12, Math.min(28, Math.round(b / 2)));
+  const totalTwist = handSign * (b * Math.tan(betaDeg * RAD)) / (d / 2);
+
+  const positions = [];
+  const indices = [];
+
+  for (let s = 0; s <= slices; s++) {
+    const t = s / slices;
+    const zPos = -b / 2 + t * b;
+    const twist = t * totalTwist;
+    const cosT = Math.cos(twist);
+    const sinT = Math.sin(twist);
+
+    for (let i = 0; i < nPts; i++) {
+      const [ox, oy] = pts2D[i];
+      positions.push(ox * cosT - oy * sinT, ox * sinT + oy * cosT, zPos);
+    }
+  }
+
+  for (let s = 0; s < slices; s++) {
+    const rowA = s * nPts;
+    const rowB = (s + 1) * nPts;
+    for (let i = 0; i < nPts; i++) {
+      const next = (i + 1) % nPts;
+      const a = rowA + i, bIdx = rowA + next, c = rowB + next, dIdx = rowB + i;
+      indices.push(a, bIdx, c, a, c, dIdx);
+    }
+  }
+
+  const capOffset = positions.length / 3;
+  for (let i = 0; i < nPts; i++) {
+    const ang = Math.atan2(pts2D[i][1], pts2D[i][0]);
+    positions.push(rBore * Math.cos(ang), rBore * Math.sin(ang), -b / 2);
+  }
+  const topCapOffset = positions.length / 3;
+  const cosTop = Math.cos(totalTwist), sinTop = Math.sin(totalTwist);
+  for (let i = 0; i < nPts; i++) {
+    const ang = Math.atan2(pts2D[i][1], pts2D[i][0]);
+    const bx = rBore * Math.cos(ang), by = rBore * Math.sin(ang);
+    positions.push(bx * cosTop - by * sinTop, bx * sinTop + by * cosTop, b / 2);
+  }
+
+  const topOuterRow = slices * nPts;
+  for (let i = 0; i < nPts; i++) {
+    const next = (i + 1) % nPts;
+    indices.push(capOffset + i, next, i, capOffset + i, capOffset + next, next);
+    indices.push(topCapOffset + i, topOuterRow + i, topOuterRow + next, topCapOffset + i, topOuterRow + next, topCapOffset + next);
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return new THREE.Mesh(geom, mat);
+}
+
+function rebuild3DScene(c) {
+  if (!threeInitialized) return;
+  while (gearGroup3D.children.length) {
+    gearGroup3D.remove(gearGroup3D.children[0]);
+  }
+  scene3D.background = new THREE.Color(document.getElementById('bgColorSelect').value);
+  const scheme = COLOR_SCHEMES[document.getElementById('gearColorSelect').value];
+
+  const g1Wrap = new THREE.Group();
+  const g1Mesh = buildHelicalGearMesh(c.z1, c.d1, c.db1, c.da1, c.df1, c.s1, c.b, c.beta, 1, scheme.g1);
+  g1Wrap.add(g1Mesh);
+
+  if (opts3D.pitchCyl) {
+    const pcGeom = new THREE.CylinderGeometry(c.d1 / 2, c.d1 / 2, c.b * 1.04, 48, 1, true);
+    pcGeom.rotateX(Math.PI / 2);
+    const pcMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.35 });
+    g1Wrap.add(new THREE.Mesh(pcGeom, pcMat));
+  }
+  if (opts3D.shafts) {
+    const shGeom = new THREE.CylinderGeometry(Math.max(1.2, c.df1 * 0.155), Math.max(1.2, c.df1 * 0.155), c.b * 1.6, 24);
+    shGeom.rotateX(Math.PI / 2);
+    const shMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.0, roughness: 0.7 });
+    g1Wrap.add(new THREE.Mesh(shGeom, shMat));
+  }
+
+  mesh1_3D = g1Wrap;
+  mesh2_3D = null;
+
+  if (appMode === 'pair') {
+    const dist = Number.isFinite(c.aw) ? c.aw : c.a0;
+    g1Wrap.position.x = -dist / 2;
+    gearGroup3D.add(g1Wrap);
+
+    const g2Wrap = new THREE.Group();
+    const g2Mesh = buildHelicalGearMesh(c.z2, c.d2, c.db2, c.da2, c.df2, c.s2, c.b, c.beta, -1, scheme.g2);
+    g2Wrap.add(g2Mesh);
+
+    if (opts3D.pitchCyl) {
+      const pcGeom2 = new THREE.CylinderGeometry(c.d2 / 2, c.d2 / 2, c.b * 1.04, 64, 1, true);
+      pcGeom2.rotateX(Math.PI / 2);
+      const pcMat2 = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.35 });
+      g2Wrap.add(new THREE.Mesh(pcGeom2, pcMat2));
+    }
+    if (opts3D.shafts) {
+      const shGeom2 = new THREE.CylinderGeometry(Math.max(1.5, c.df2 * 0.155), Math.max(1.5, c.df2 * 0.155), c.b * 1.6, 24);
+      shGeom2.rotateX(Math.PI / 2);
+      const shMat2 = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.0, roughness: 0.7 });
+      g2Wrap.add(new THREE.Mesh(shGeom2, shMat2));
+    }
+
+    g2Wrap.position.x = dist / 2;
+    gearGroup3D.add(g2Wrap);
+    mesh2_3D = g2Wrap;
+  } else {
+    g1Wrap.position.x = 0;
+    gearGroup3D.add(g1Wrap);
+  }
+}
+
+function resetCamera3D() {
+  if (!threeInitialized) return;
+  const c = computeGear(state);
+  const span = appMode === 'pair' ? (c.a0 + (c.da1 + c.da2) / 2) : c.da1 * 1.4;
+  camera3D.position.set(0, -span * 0.9, span * 1.25);
+  controls3D.target.set(0, 0, 0);
+  controls3D.update();
+}
+
+function exportSTL() {
+  if (!threeInitialized || !mesh1_3D) return;
+  let stl = 'solid Yantrai_Gear_Assembly\n';
+  gearGroup3D.updateMatrixWorld(true);
+  gearGroup3D.traverse(obj => {
+    if (!obj.isMesh || obj.material.wireframe) return;
+    const geom = obj.geometry;
+    const pos = geom.attributes.position;
+    const idx = geom.index;
+    const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+    const cb = new THREE.Vector3(), ab = new THREE.Vector3();
+
+    const triCount = idx ? idx.count / 3 : pos.count / 3;
+    for (let i = 0; i < triCount; i++) {
+      const a = idx ? idx.getX(i * 3) : i * 3;
+      const b = idx ? idx.getX(i * 3 + 1) : i * 3 + 1;
+      const c = idx ? idx.getX(i * 3 + 2) : i * 3 + 2;
+      vA.fromBufferAttribute(pos, a).applyMatrix4(obj.matrixWorld);
+      vB.fromBufferAttribute(pos, b).applyMatrix4(obj.matrixWorld);
+      vC.fromBufferAttribute(pos, c).applyMatrix4(obj.matrixWorld);
+      cb.subVectors(vC, vB);
+      ab.subVectors(vA, vB);
+      cb.cross(ab).normalize();
+      stl += `facet normal ${cb.x.toFixed(5)} ${cb.y.toFixed(5)} ${cb.z.toFixed(5)}\n  outer loop\n`;
+      stl += `    vertex ${vA.x.toFixed(5)} ${vA.y.toFixed(5)} ${vA.z.toFixed(5)}\n`;
+      stl += `    vertex ${vB.x.toFixed(5)} ${vB.y.toFixed(5)} ${vB.z.toFixed(5)}\n`;
+      stl += `    vertex ${vC.x.toFixed(5)} ${vC.y.toFixed(5)} ${vC.z.toFixed(5)}\n`;
+      stl += `  endloop\nendfacet\n`;
+    }
+  });
+  stl += 'endsolid Yantrai_Gear_Assembly\n';
+
+  const blob = new Blob([stl], { type: 'application/sla' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = appMode === 'pair' ? 'Gear_Pair_CAD.stl' : 'Single_Gear_CAD.stl';
+  link.click();
+}
+
+// ============================================================================
+// CONTROLS, PRESETS, QUIZ & ANIMATION LOOP
+// ============================================================================
+function setMode(m) {
+  appMode = m;
+  document.getElementById('modePairBtn').classList.toggle('active', m === 'pair');
+  document.getElementById('modeSingleBtn').classList.toggle('active', m === 'single');
+  document.getElementById('ovLoa').style.display = m === 'pair' ? 'inline-block' : 'none';
+  if (viewMode !== 'sheet') {
+    document.getElementById('vizTitle').textContent = m === 'pair' ? 'Gear Pair Geometry & Involute Mesh' : 'Single Gear Geometry & Tooth Proportions';
+  }
+  renderInputs();
+  renderAll();
+  if (viewMode === '3d') resetCamera3D();
+}
+
+function setTerm(t) {
+  termMode = t;
+  document.getElementById('termStdBtn').classList.toggle('term-active', t === 'standard');
+  document.getElementById('termIsoBtn').classList.toggle('term-active', t === 'iso');
+  renderInputs();
+  renderAll();
+}
+
+function setView(v) {
+  viewMode = v;
+  document.getElementById('view2dBtn').classList.toggle('active', v === '2d');
+  document.getElementById('view3dBtn').classList.toggle('active', v === '3d');
+  document.getElementById('viewSheetBtn').classList.toggle('active', v === 'sheet');
+
+  document.getElementById('svgViewport').style.display = v === '2d' ? 'block' : 'none';
+  document.getElementById('threeViewport').style.display = v === '3d' ? 'block' : 'none';
+  document.getElementById('dxfPreviewViewport').style.display = v === 'sheet' ? 'block' : 'none';
+
+  document.getElementById('animControls').style.display = v === 'sheet' ? 'none' : 'flex';
+  document.getElementById('overlay2dControls').style.display = v === '2d' ? 'flex' : 'none';
+  document.getElementById('controls3d').style.display = v === '3d' ? 'flex' : 'none';
+
+  if (v === '2d') {
+    document.getElementById('vizTitle').textContent = appMode === 'pair' ? 'Gear Pair Geometry & Involute Mesh' : 'Single Gear Geometry & Tooth Proportions';
+    document.getElementById('vizSubBadge').textContent = '2D Blueprint';
+  } else if (v === '3d') {
+    document.getElementById('vizTitle').textContent = '3D WebGL CAD Assembly (NX Matte)';
+    document.getElementById('vizSubBadge').textContent = '3D WebGL CAD';
+    initThree();
+    const container = document.getElementById('threeViewport');
+    renderer3D.setSize(container.clientWidth || 760, container.clientHeight || 380);
+    rebuild3DScene(computeGear(state));
+    resetCamera3D();
+  } else if (v === 'sheet') {
+    document.getElementById('vizTitle').textContent = 'ISO A2 (594 × 420 mm) Standardized CAD Sheet Preview';
+    document.getElementById('vizSubBadge').textContent = 'ISO 128 / DXF R12 Ready';
+    renderSheetPreview(computeGear(state), computeGear(baseline));
+  }
+}
+
+function updateColors() {
+  const bg = document.getElementById('bgColorSelect').value;
+  document.getElementById('viewportContainer').style.background = bg;
+  if (threeInitialized) scene3D.background = new THREE.Color(bg);
+  renderAll();
+}
+
+function togglePlay() {
+  animPlaying = !animPlaying;
+  document.getElementById('playBtn').textContent = animPlaying ? 'Pause' : 'Play';
+}
+
+function setSpeed(s) {
+  animSpeed = s;
+  ['spd025', 'spd1', 'spd2'].forEach(id => document.getElementById(id).classList.remove('active-opt'));
+  if (s === 0.25) document.getElementById('spd025').classList.add('active-opt');
+  if (s === 1) document.getElementById('spd1').classList.add('active-opt');
+  if (s === 2) document.getElementById('spd2').classList.add('active-opt');
+}
+
+function toggleOverlay(key) {
+  overlays2D[key] = !overlays2D[key];
+  const map = { pitch: 'ovPitch', base: 'ovBase', loa: 'ovLoa' };
+  document.getElementById(map[key]).classList.toggle('active-opt', overlays2D[key]);
+  render2D(computeGear(state));
+}
+
+function toggle3DOption(key) {
+  opts3D[key] = !opts3D[key];
+  const map = { wireframe: 'wire3dBtn', pitchCyl: 'pitch3dBtn', shafts: 'shaft3dBtn' };
+  document.getElementById(map[key]).classList.toggle('active-opt', opts3D[key]);
+  rebuild3DScene(computeGear(state));
+}
+
+function saveBaseline() {
+  baseline = { ...state };
+  renderAll();
+  document.getElementById('statusMsg').textContent = 'Current parameters saved as baseline.';
+}
+
+function resetAll() {
+  state = { ...DEFAULTS };
+  baseline = { ...DEFAULTS };
+  renderInputs();
+  renderAll();
+  document.getElementById('statusMsg').textContent = 'ISO 53 Reference defaults restored.';
+}
+
+function applyPreset(name) {
+  const presets = {
+    iso53_ref: { m: 2.0, z1: 24, z2: 48, alpha: 20, beta: 0,  b: 20,  x1: 0,    x2: 0,    T: 100,   rpm: 1500, dp: 3.50, autoPin: false, isoGrade: 6, jnMin: 0.080, jnMax: 0.140, material: '20MnCr5', finish: 'Profile / Form Ground', ndt: '100% MPI & Nital Etch (ISO 14104)' },
+    spur:      { m: 3.0, z1: 20, z2: 48, alpha: 20, beta: 0,  b: 30,  x1: 0,    x2: 0,    T: 100,   rpm: 1500, autoPin: true, isoGrade: 6 },
+    helix:     { m: 3.0, z1: 20, z2: 48, alpha: 20, beta: 30, b: 36,  x1: 0,    x2: 0,    T: 150,   rpm: 1500, autoPin: true, isoGrade: 5 },
+    shift:     { m: 3.0, z1: 14, z2: 48, alpha: 20, beta: 0,  b: 30,  x1: 0.4,  x2: -0.4, T: 100,   rpm: 1500, autoPin: true, isoGrade: 6 },
+    m20:       { m: 20,  z1: 18, z2: 54, alpha: 20, beta: 12, b: 220, x1: 0.25, x2: 0.15, T: 18000, rpm: 300,  autoPin: true, isoGrade: 7 }
+  };
+  state = { ...state, ...presets[name] };
+  document.getElementById('inp_isoGrade').value = state.isoGrade;
+  document.getElementById('inp_jnMin').value = state.jnMin;
+  document.getElementById('inp_jnMax').value = state.jnMax;
+  document.getElementById('inp_material').value = state.material;
+  document.getElementById('inp_finish').value = state.finish;
+  document.getElementById('inp_ndt').value = state.ndt;
+  renderInputs();
+  renderAll();
+  if (viewMode === '3d') resetCamera3D();
+}
+
+const QUIZ = [
+  { q: 'For a standard ground spur gear (m = 2.0 mm, z = 24), what is the pitch diameter (d)?', opts: ['48.000 mm', '52.000 mm', '45.105 mm'], ans: 0, why: 'Pitch diameter d = m · z = 2.0 × 24 = 48.000 mm.' },
+  { q: 'Under ISO 1101 / ASME Y14.5, which datum axis serves as the primary reference for gear tooth runout (F_r)?', opts: ['Outer tip cylinder', 'Datum Axis A (finished bore / journal)', 'Tooth root fillet'], ans: 1, why: 'All gear tooth tolerances are referenced to Datum Axis A (finished bore/journal).' },
+  { q: 'Why are 100% MPI and Nital Etch (ISO 14104) performed after profile grinding carburized 20MnCr5 gears?', opts: ['To measure pitch diameter', 'To detect grinding burns and temper cracks', 'To increase core hardness'], ans: 1, why: 'Nital etch and MPI verify zero grinding burns or surface micro-cracks post-grinding.' },
+  { q: 'What is the purpose of normal operating backlash (jₙ = 0.080 – 0.140 mm)?', opts: ['To allow thermal expansion and lubrication film without jamming', 'To increase reduction ratio', 'To eliminate helix angle'], ans: 0, why: 'Backlash provides essential assembly clearance for lubrication and thermal growth.' }
+];
+let quizSolved = new Set();
+
+function renderQuiz() {
+  document.getElementById('quizBox').innerHTML = QUIZ.map((item, i) => `
+    <div style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #223044;">
+      <div style="font-weight:600;margin-bottom:6px;">${i + 1}. ${item.q}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        ${item.opts.map((opt, j) => `<button class="btn sm" onclick="answerQuiz(${i}, ${j})">${opt}</button>`).join('')}
+      </div>
+      <div id="qres_${i}" style="font-size:12px;margin-top:5px;"></div>
+    </div>
+  `).join('');
+}
+
+function answerQuiz(qi, oi) {
+  const item = QUIZ[qi];
+  const el = document.getElementById(`qres_${qi}`);
+  if (oi === item.ans) {
+    quizSolved.add(qi);
+    el.style.color = 'var(--ok)';
+    el.textContent = 'Correct! ' + item.why;
+  } else {
+    el.style.color = 'var(--warn)';
+    el.textContent = 'Try again — ' + item.why;
+  }
+  document.getElementById('quizScoreBadge').textContent = `Score: ${quizSolved.size} / ${QUIZ.length}`;
+}
+
+function renderAll() {
+  const c = computeGear(state);
+  const b = computeGear(baseline);
+  renderKPIs(c);
+  renderWarnings(c);
+  renderForces(c, b);
+  renderTable(c, b);
+  renderDrawingNotes(c);
+  renderFormulas();
+  if (viewMode === '2d') render2D(c);
+  if (viewMode === '3d') rebuild3DScene(c);
+  if (viewMode === 'sheet') renderSheetPreview(c, b);
+}
+
+function tickAnimation() {
+  const c = computeGear(state);
+  if (animPlaying && viewMode !== 'sheet') {
+    animAngle = (animAngle + 0.012 * animSpeed) % (Math.PI * 200);
+    if (viewMode === '2d') {
+      render2D(c);
+    } else if (threeInitialized && mesh1_3D) {
+      mesh1_3D.rotation.z = animAngle;
+      if (mesh2_3D) {
+        mesh2_3D.rotation.z = Math.PI - (animAngle * c.z1) / c.z2 + Math.PI / c.z2;
+      }
+    }
+  }
+  if (viewMode === '3d' && threeInitialized) {
+    controls3D.update();
+    renderer3D.render(scene3D, camera3D);
+  }
+  requestAnimationFrame(tickAnimation);
+}
+
+// Initialize
+renderInputs();
+renderQuiz();
+renderAll();
+requestAnimationFrame(tickAnimation);
+</script>
+</body>
+</html>
